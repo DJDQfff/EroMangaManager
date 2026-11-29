@@ -96,7 +96,7 @@ public sealed partial class LibraryPage : Page
             }
         }
     }
-    
+
 
     private async void Grid_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
@@ -131,8 +131,6 @@ public sealed partial class LibraryPage : Page
     private void OpenFolderItem_OnClick(object sender, RoutedEventArgs e)
     {
         if (sender is MenuFlyoutItem { DataContext: MangasGroup group })
-             FileLauncher.LocateInFileManager(group.FolderPath);
-           
-       
+            FileLauncher.LocateInFileManager(group.FolderPath);
     }
 }

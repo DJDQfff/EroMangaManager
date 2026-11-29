@@ -52,7 +52,6 @@ public partial class SettingViewModel : ObservableObject
     /// 移除某exe路径
     /// </summary>
     /// <param name="path"></param>
-
     public void RemoveExePath(string path)
     {
         if (!string.IsNullOrWhiteSpace(path))

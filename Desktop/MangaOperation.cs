@@ -62,15 +62,11 @@ public partial class MangaOperationViewModel(
         try
         {
             if (string.IsNullOrWhiteSpace(way))
-            {
                 // 这里如果 FileLauncher 能返回 Process 最好，但如果是系统默认打开，通常拿不到
                 FileLauncher.OpenWithSystemDefaultApp(manga.FilePath);
-            }
             else
-            {
                 // 推荐给 FileLauncher.OpenWithSpecifiedApp 稍微改一下，让它返回 Process 对象
                 process = FileLauncher.OpenWithSpecifiedAppAndReturn(way, manga.FilePath);
-            }
         }
         catch (Exception)
         {
@@ -93,7 +89,7 @@ public partial class MangaOperationViewModel(
         {
             // 系统默认打开（拿不到 Process）：启动后延时几秒自动重载一次
             // 因为系统默认程序不确定，无法监听退出，只能盲猜一个时间
-            _ = Task.Delay(3000).ContinueWith(_ => 
+            _ = Task.Delay(3000).ContinueWith(_ =>
             {
                 // 确保在 UI 线程执行
                 return OnExternalProcessExited(manga);
@@ -108,10 +104,10 @@ public partial class MangaOperationViewModel(
         {
             var path = await MangaIO.GetCoverFile(manga);
             await MangaIO.LoadMangaInfo(manga);
-            
+
             // 这里注意：如果 Manga 实现了 INotifyPropertyChanged，直接赋值即可更新 UI
-            manga.CoverUri = path; 
-            
+            manga.CoverUri = path;
+
             // 如果有必要，刷新 ObservableCollection 以触发 UI 更新
             // observableCollectionVm.PlaceInCorrectGroup(manga); 
         }
@@ -120,8 +116,6 @@ public partial class MangaOperationViewModel(
             observableCollectionVm.RemoveManga(manga);
             observableCollectionVm.InvokeEvent_AfterDeleteMnagaSource(manga);
         }
-        
-
     }
 
     [RelayCommand]

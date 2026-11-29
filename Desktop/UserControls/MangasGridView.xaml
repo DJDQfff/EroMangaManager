@@ -12,40 +12,47 @@
     x:Name="usercontrol"
     mc:Ignorable="d">
     <UserControl.Resources>
-        <MenuFlyout x:Key="mangaflyout" Opening="MenuFlyout_Opening">
-            <MenuFlyoutSubItem
-                x:Name="openwith"
-                Icon="OpenWith"
-                Loading="openwith_Loading"
-                Text="{uid:Strings Uid=OpenWithExternal}" />
-            <MenuFlyoutItem
-                x:Name="LocateItem"
-                Icon="OpenLocal"
-                Text="{uid:Strings Uid=LocateInExplorer}" />
-            <MenuFlyoutSubItem
-                x:Name="moveto"
-                Icon="MoveToFolder"
-                Loading="moveto_Loading"
-                Text="{uid:Strings Uid=MoveToOtherFolder}" />
-            <MenuFlyoutItem
-                x:Name="OverviewInformation"
-                Icon="View"
-                Text="{uid:Strings Uid=OverviewInformation}" />
-            <MenuFlyoutItem x:Name="Rename" Icon="Rename" Text="{uid:Strings Uid=RenameFile}" />
-            <MenuFlyoutItem x:Name="Export" Icon="Save" Text="{uid:Strings Uid=ExportToPDF}" />
-            <MenuFlyoutSeparator />
-            <MenuFlyoutItem
-                x:Name="Delete"
-                Foreground="Red"
-                Icon="Delete"
-                Text="{uid:Strings Uid=DeleteIt}" />
-        </MenuFlyout>
-
         <DataTemplate x:Key="Template0" x:DataType="models:Manga">
             <Grid
-                ContextFlyout="{StaticResource mangaflyout}"
                 DoubleTapped="Grid_DoubleTapped"
                 RowDefinitions="auto,*,auto">
+                <Grid.ContextFlyout>
+                    <MenuFlyout Opening="MenuFlyout_Opening" DataContext="{x:Bind}">
+                        <MenuFlyoutSubItem
+                            x:Name="openwith"
+                            Icon="OpenWith"
+                            DataContext="{x:Bind}"
+                            Loading="openwith_Loading"
+                            Text="{uid:Strings Uid=OpenWithExternal}" />
+                        <MenuFlyoutItem
+                            x:Name="LocateItem"
+                            Icon="OpenLocal"
+                            Text="{uid:Strings Uid=LocateInExplorer}" />
+                        <MenuFlyoutSubItem
+                            x:Name="moveto"
+                            Icon="MoveToFolder"
+                            Loading="moveto_Loading"
+                            Text="{uid:Strings Uid=MoveToOtherFolder}" />
+                        <MenuFlyoutItem
+                            x:Name="OverviewInformation"
+                            Icon="View"
+                            Text="{uid:Strings Uid=OverviewInformation}" />
+                        <MenuFlyoutItem
+                            x:Name="Rename"
+                            Icon="Rename"
+                            Text="{uid:Strings Uid=RenameFile}" />
+                        <MenuFlyoutItem
+                            x:Name="Export"
+                            Icon="Save"
+                            Text="{uid:Strings Uid=ExportToPDF}" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem
+                            x:Name="Delete"
+                            Foreground="Red"
+                            Icon="Delete"
+                            Text="{uid:Strings Uid=DeleteIt}" />
+                    </MenuFlyout>
+                </Grid.ContextFlyout>
                 <userControls:Cover
                     x:Name="cover"
                     Grid.Row="0"
@@ -61,21 +68,57 @@
                     Margin="1"
                     Padding="2"
                     Manga="{x:Bind Mode=OneWay}"
-                    CopyCommand="{Binding  MangaOperationViewModel.ClipboardHelperCopyCommand, ElementName=usercontrol, Mode=OneWay}"
+                    CopyCommand="{Binding MangaOperationViewModel.ClipboardHelperCopyCommand, ElementName=usercontrol, Mode=OneWay}"
                     NavigateCommand="{Binding MangaOperationViewModel.NavigateSearchNameCommand, ElementName=usercontrol, Mode=OneWay}" />
                 <userControls:SizeImagesChaptersAmount x:Name="info" Grid.Row="2" Manga="{x:Bind Mode=OneWay}" />
             </Grid>
         </DataTemplate>
+
         <DataTemplate x:Key="Template1" x:DataType="models:Manga">
             <Grid
                 Width="300"
-                ContextFlyout="{StaticResource mangaflyout}"
                 DoubleTapped="Grid_DoubleTapped"
                 RowDefinitions="auto,*,auto">
+                <Grid.ContextFlyout>
+                    <MenuFlyout Opening="MenuFlyout_Opening" DataContext="{x:Bind}">
+                        <MenuFlyoutSubItem
+                            x:Name="openwith"
+                            Icon="OpenWith" DataContext="{x:Bind}"
+                            Loading="openwith_Loading"
+                            Text="{uid:Strings Uid=OpenWithExternal}" />
+                        <MenuFlyoutItem
+                            x:Name="LocateItem"
+                            Icon="OpenLocal"
+                            Text="{uid:Strings Uid=LocateInExplorer}" />
+                        <MenuFlyoutSubItem
+                            x:Name="moveto"
+                            Icon="MoveToFolder"
+                            Loading="moveto_Loading"
+                            Text="{uid:Strings Uid=MoveToOtherFolder}" />
+                        <MenuFlyoutItem
+                            x:Name="OverviewInformation"
+                            Icon="View"
+                            Text="{uid:Strings Uid=OverviewInformation}" />
+                        <MenuFlyoutItem
+                            x:Name="Rename"
+                            Icon="Rename"
+                            Text="{uid:Strings Uid=RenameFile}" />
+                        <MenuFlyoutItem
+                            x:Name="Export"
+                            Icon="Save"
+                            Text="{uid:Strings Uid=ExportToPDF}" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem
+                            x:Name="Delete"
+                            Foreground="Red"
+                            Icon="Delete"
+                            Text="{uid:Strings Uid=DeleteIt}" />
+                    </MenuFlyout>
+                </Grid.ContextFlyout>
                 <userControls:Name
                     x:Name="name"
                     Manga="{x:Bind Mode=OneWay}"
-                    CopyCommand="{Binding  MangaOperationViewModel.ClipboardHelperCopyCommand, ElementName=usercontrol, Mode=OneWay}"
+                    CopyCommand="{Binding MangaOperationViewModel.ClipboardHelperCopyCommand, ElementName=usercontrol, Mode=OneWay}"
                     NavigateCommand="{Binding MangaOperationViewModel.NavigateSearchNameCommand, ElementName=usercontrol, Mode=OneWay}" />
                 <Grid Grid.Row="1" ColumnDefinitions="*,*">
                     <userControls:Cover x:Name="cover" Grid.Column="0" Manga="{x:Bind Mode=OneWay}" />
@@ -83,7 +126,7 @@
                         x:Name="tags"
                         Grid.Column="1"
                         Manga="{x:Bind Mode=OneWay}"
-                        CopyCommand="{Binding  MangaOperationViewModel.ClipboardHelperCopyCommand, ElementName=usercontrol, Mode=OneWay}"
+                        CopyCommand="{Binding MangaOperationViewModel.ClipboardHelperCopyCommand, ElementName=usercontrol, Mode=OneWay}"
                         NavigateCommand="{Binding MangaOperationViewModel.NavigateSearchTagsCommand, ElementName=usercontrol, Mode=OneWay}" />
                 </Grid>
                 <userControls:SizeImagesChaptersAmount x:Name="info" Grid.Row="2" Manga="{x:Bind Mode=OneWay}" />
@@ -93,14 +136,55 @@
         <DataTemplate x:Key="Template2" x:DataType="models:Manga">
             <Grid
                 MaxWidth="500"
-                ContextFlyout="{StaticResource mangaflyout}"
                 ColumnDefinitions="*,2*"
                 DoubleTapped="Grid_DoubleTapped">
+                <Grid.ContextFlyout>
+                    <MenuFlyout Opening="MenuFlyout_Opening" DataContext="{x:Bind}">
+                        <MenuFlyoutSubItem
+                            x:Name="openwith"
+                            Tag="openwith"
+                            Icon="OpenWith" DataContext="{x:Bind}"
+                            Loading="openwith_Loading"
+                            Text="{uid:Strings Uid=OpenWithExternal}" />
+                        <MenuFlyoutItem
+                            x:Name="LocateItem"
+                            Tag="LocateItem"
+                            Icon="OpenLocal"
+                            Text="{uid:Strings Uid=LocateInExplorer}" />
+                        <MenuFlyoutSubItem
+                            x:Name="moveto"
+                            Icon="MoveToFolder"
+                            Loading="moveto_Loading"
+                            Text="{uid:Strings Uid=MoveToOtherFolder}" />
+                        <MenuFlyoutItem
+                            x:Name="OverviewInformation"
+                            Tag="OverviewInformation"
+                            Icon="View"
+                            Text="{uid:Strings Uid=OverviewInformation}" />
+                        <MenuFlyoutItem
+                            x:Name="Rename"
+                            Icon="Rename"
+                            Tag="Rename"
+                            Text="{uid:Strings Uid=RenameFile}" />
+                        <MenuFlyoutItem
+                            x:Name="Export"
+                            Tag="Export"
+                            Icon="Save"
+                            Text="{uid:Strings Uid=ExportToPDF}" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem
+                            Tag="Delete"
+                            x:Name="Delete"
+                            Foreground="Red"
+                            Icon="Delete"
+                            Text="{uid:Strings Uid=DeleteIt}" />
+                    </MenuFlyout>
+                </Grid.ContextFlyout>
                 <userControls:Cover Grid.Column="0" Manga="{x:Bind Mode=OneWay}" />
                 <Grid Grid.Column="1" RowDefinitions="auto,5*,auto,auto">
                     <userControls:Name
                         Manga="{x:Bind Mode=OneWay}"
-                        CopyCommand="{Binding  MangaOperationViewModel.ClipboardHelperCopyCommand, ElementName=usercontrol, Mode=OneWay}"
+                        CopyCommand="{Binding MangaOperationViewModel.ClipboardHelperCopyCommand, ElementName=usercontrol, Mode=OneWay}"
                         NavigateCommand="{Binding MangaOperationViewModel.NavigateSearchNameCommand, ElementName=usercontrol, Mode=OneWay}" />
                     <TextBlock
                         Grid.Row="1"

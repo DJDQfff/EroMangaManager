@@ -1,24 +1,23 @@
 using Uno.UI.Hosting;
 
-namespace Client.Platforms.Desktop
+namespace Client.Platforms.Desktop;
+
+internal class Program
 {
-    internal class Program
+    [STAThread]
+    public static void Main(string[] _)
     {
-        [STAThread]
-        public static void Main(string[] _)
-        {
-            App.InitializeLogging();
+        App.InitializeLogging();
 
-            var host = UnoPlatformHostBuilder
-                .Create()
-                .App(() => new App())
-                .UseX11()
-                .UseLinuxFrameBuffer()
-                .UseMacOS()
-                .UseWin32()
-                .Build();
+        var host = UnoPlatformHostBuilder
+            .Create()
+            .App(() => new App())
+            .UseX11()
+            .UseLinuxFrameBuffer()
+            .UseMacOS()
+            .UseWin32()
+            .Build();
 
-            host.Run();
-        }
+        host.Run();
     }
 }

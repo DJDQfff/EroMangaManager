@@ -1,6 +1,8 @@
 ﻿// https://go.microsoft.com/fwlink/?LinkId=234238
 // 上介绍了“空白页”项模板
+
 using Windows.System; // 需要引入此命名空间
+
 namespace Desktop.Views;
 
 /// <summary> 可用于自身或导航至 Frame 内部的空白页。 </summary>
@@ -18,7 +20,6 @@ public sealed partial class SettingPage : Page
         SettingContainer.Content = commonSettingPage;
         ViewModel = viewModel;
     }
-
 
 
     private async void OpenStore_Click(object sender, RoutedEventArgs e)

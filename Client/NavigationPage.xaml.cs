@@ -1,5 +1,3 @@
-
-
 namespace Client;
 
 public sealed partial class NavigationPage : Page
@@ -197,8 +195,6 @@ public sealed partial class NavigationPage : Page
     private void moveto_Loading(FrameworkElement sender, object args)
     {
         if (sender is MenuFlyoutSubItem { DataContext: Manga manga } item)
-        {
             item.Items.Single(x => x.DataContext == ViewModel.SelectedGroup).IsEnabled = false;
-        }
     }
 }

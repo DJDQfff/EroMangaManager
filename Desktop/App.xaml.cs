@@ -85,9 +85,6 @@ public partial class App : Application
             });
 
         Services = appBuilder.Build().Services;
-
- 
-
     }
 
     /// <summary>
@@ -164,9 +161,11 @@ public partial class App : Application
         shell.SetPage<MainPage>(page);
 
         window.Activate();
-
+#if DEBUG
+        string[] folders = ["/home/djdqfff/test"];
+#else
         var folders = Services.GetRequiredService<DatabaseController>().MangaFolder_GetAllPaths();
-
+#endif
         var factory = Services.GetRequiredService<MangaFactory>();
 
         factory.GetAllFolders(folders);

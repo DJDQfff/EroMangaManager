@@ -1,6 +1,14 @@
 // To learn more about WinUI, the WinUI project structure,
 // and more about our project templates, see: http://aka.ms/winui-project-info.
 
+using Core.Models;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using System.Collections.Generic;
+using System.IO;
+
 namespace Desktop.UserControls;
 
 public sealed partial class MangasGridView : UserControl
@@ -23,7 +31,6 @@ public sealed partial class MangasGridView : UserControl
         InitializeComponent();
     }
 
-    /// TODO 考虑多个DataTemplate合并为一个，使用VisualStateManager切换不同的布局，减少代码量。
     public static readonly DependencyProperty ItemTemplateIndexProperty =
         DependencyProperty.Register(
             nameof(ItemTemplateIndex),
@@ -51,7 +58,7 @@ public sealed partial class MangasGridView : UserControl
             )
                 control.gridview.ItemTemplate = dt;
             else
-               System.Diagnostics. Debug.WriteLine(
+                System.Diagnostics.Debug.WriteLine(
                     $"[MangasGridView] Warning: DataTemplate '{templateKey}' not found in Resources."
                 );
         }
@@ -71,95 +78,95 @@ public sealed partial class MangasGridView : UserControl
         set => SetValue(MangaOperationViewModelProperty, value);
     }
 
-    private  void Grid_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    private void Grid_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         if (sender is Grid { DataContext: Manga manga })
-        {
             // 直接调用，交给 ViewModel 里的 Exited 事件去处理重载
             MangaOperationViewModel.OpenWithCommand.Execute((manga, null));
+    }
+
+
+    private void MenuFlyout_Opening(object sender, object e)
+    {
+        if (sender is not MenuFlyout { DataContext: Manga manga } flyout) return;
+
+
+        if (flyout.Items.SingleOrDefault(x => x.Tag is "LocateItem") is MenuFlyoutItem { } locate)
+        {
+            locate.Command = MangaOperationViewModel.LocateMangaInFolderCommand;
+            locate.CommandParameter = manga;
+        }
+
+        if (flyout.Items.SingleOrDefault(x => x.Tag is "OverviewInformation") is MenuFlyoutItem { } overview)
+        {
+            overview.Command = MangaOperationViewModel.ContentDialogCreater.OverviewInformationCommand;
+            overview.CommandParameter = manga;
+        }
+
+        if (flyout.Items.SingleOrDefault(x => x.Tag is "Rename") is MenuFlyoutItem { } rename)
+        {
+            rename.Command = MangaOperationViewModel.RenameMangaCommand;
+            rename.CommandParameter = manga;
+        }
+
+        if (flyout.Items.SingleOrDefault(x => x.Name is "Export") is MenuFlyoutItem { } export)
+        {
+            export.Command = MangaOperationViewModel.ContentDialogCreater.ExportAsPDFCommand;
+            export.CommandParameter = manga;
+        }
+
+        if (flyout.Items.SingleOrDefault(x => x.Name is "Delete") is MenuFlyoutItem { } delete)
+        {
+            delete.Command = MangaOperationViewModel.DeleteCommand;
+            delete.CommandParameter = manga;
         }
     }
 
     private void openwith_Loading(FrameworkElement sender, object args)
     {
-        if (sender is MenuFlyoutSubItem { DataContext: Manga mnaga })
-        {
-            openwith.Items.Clear();
-            var ways = MangaOperationViewModel.ExePaths;
+        if (sender is not MenuFlyoutSubItem { DataContext: Manga manga } subItem) return;
 
-            foreach (var way in ways)
+        // if (subItem.Parent is not MenuFlyout flyout) return;
+        //var manga = TryGetMangaFromFlyout(flyout);
+
+
+        subItem.Items.Clear();
+        var ways = MangaOperationViewModel.ExePaths;
+
+        foreach (var way in ways)
+        {
+            var item = new MenuFlyoutItem { Text = Path.GetFileNameWithoutExtension(way) };
+            subItem.Items.Add(item);
+
+            item.Click += (_, _) =>
             {
-                var item = new MenuFlyoutItem { Text = Path.GetFileNameWithoutExtension(way) };
-
-                openwith.Items.Add(item);
-
-                item.Click +=  (_, _) =>
-                {
-                    var manga = mnaga; // 获取datacontext，可能导致ui线程错误
-                    // 直接调用，交给 ViewModel 里的 Exited 事件去处理重载
-                    MangaOperationViewModel.OpenWithCommand.Execute((manga, null));
-                };
-            }
-        }
-    }
-
-    /// <summary>
-    /// 不要在xaml里使用绑定，坑死人
-    /// template2在findsamemangapage里使用时
-    /// 可以执行事件但无法执行command
-    /// </summary>
-    /// <param name="sender"></param>
-    /// <param name="e"></param>
-    private void MenuFlyout_Opening(object sender, object e)
-    {
-        if (sender is MenuFlyout { Target:  { DataContext: Manga manga } })
-        {
-            LocateItem.Command = MangaOperationViewModel.LocateMangaInFolderCommand;
-            LocateItem.CommandParameter = manga;
-
-            OverviewInformation.Command = MangaOperationViewModel
-                .ContentDialogCreater
-                .OverviewInformationCommand;
-            OverviewInformation.CommandParameter = manga;
-
-            Rename.Command = MangaOperationViewModel.RenameMangaCommand;
-            Rename.CommandParameter = manga;
-
-            Export.Command = MangaOperationViewModel.ContentDialogCreater.ExportAsPDFCommand;
-            Export.CommandParameter = manga;
-
-            Delete.Command = MangaOperationViewModel.DeleteCommand;
-            Delete.CommandParameter = manga;
+                // 这里已捕获当前 manga，不再依赖 DataContext
+                MangaOperationViewModel.OpenWithCommand.Execute((manga, null));
+            };
         }
     }
 
     private void moveto_Loading(FrameworkElement sender, object args)
     {
-        if (sender is MenuFlyoutSubItem { DataContext: Manga manga })
+        if (sender is not MenuFlyoutSubItem { DataContext: Manga manga } subItem) return;
+
+
+        subItem.Items.Clear();
+        var ways = MangaOperationViewModel.MangasGroups;
+
+        foreach (var way in ways)
         {
-            moveto.Items.Clear();
-            var ways = MangaOperationViewModel.MangasGroups;
-            foreach (var way in ways)
+            var item = new MenuFlyoutItem { Text = way.FolderPath };
+            subItem.Items.Add(item);
+
+            if (way.FolderPath == manga.FolderPath)
             {
-                var item = new MenuFlyoutItem { Text = way.FolderPath };
-                moveto.Items.Add(item);
-
-                if (way.FolderPath == manga.FolderPath) //不能同文件夹移动
-                    //|| !string.Equals(
-                    //    Path.GetPathRoot(way.FolderPath),
-                    //    Path.GetPathRoot(manga.FilePath),
-                    //    StringComparison.OrdinalIgnoreCase
-                    //不能跨盘移动（没做这个功能）
-
-                {
-                    item.IsEnabled = false;
-                    continue;
-                }
-
-                item.Click += async (_, _) =>
-                    await MangaOperationViewModel.MoveManga(manga, way);
-                
+                item.IsEnabled = false;
+                continue;
             }
+
+            item.Click += async (_, _) =>
+                await MangaOperationViewModel.MoveManga(manga, way);
         }
     }
 }

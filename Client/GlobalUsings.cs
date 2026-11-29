@@ -6,5 +6,4 @@ global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.UI.Xaml.Media.Imaging;
 global using UnoLibrary;
 global using Microsoft.UI.Xaml.Data;
-
 global using Core.Models;

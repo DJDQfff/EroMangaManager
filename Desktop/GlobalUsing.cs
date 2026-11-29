@@ -37,6 +37,6 @@ global using Windows.Storage;
 global using Windows.Storage.Pickers;
 global using WinRT.Interop;
 global using Microsoft.EntityFrameworkCore;
-global  using Microsoft.Extensions.Hosting;
-global  using Server;
+global using Microsoft.Extensions.Hosting;
+global using Server;
 global using UnoLibrary.ContentDialogs;

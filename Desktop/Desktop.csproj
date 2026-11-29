@@ -3,14 +3,11 @@
         <!-- 在 Linux 上构建时，Rider 不会像命令行那样自动过滤掉不支持的平台（如 Windows 的 UnoApp2SDK 目标）。
         因此会报错 UNOB0014，提示"在 macOS 或 Linux 上构建不受支持"。-->
         <!-- 1. 基础列表：所有平台都支持的通用目标 。rider无法识别此目标：net10.0-browserwasm  -->
-        <TargetFrameworks>net10.0-desktop</TargetFrameworks>
+        <TargetFrameworks>net10.0-desktop;</TargetFrameworks>
         <!-- 2. 仅在 Windows 上追加 Windows 目标 -->
         <TargetFrameworks Condition=" $([MSBuild]::IsOSPlatform('windows')) ">$(TargetFrameworks);net10.0-windows10.0.26100</TargetFrameworks>
 
-
-
         <OutputType>Exe</OutputType>
-
 
         <!-- Display name -->
         <ApplicationTitle>EroMangaManager</ApplicationTitle>
@@ -36,10 +33,7 @@
         <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls"/>
         <PackageReference Include="CommunityToolkit.WinUI.Controls.TokenizingTextBox"/>
         <PackageReference Include="DJDQfff.BaiduTranslateAPI"/>
-
-
         <PackageReference Include="SharpCompress"/>
-
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\Core\Core.csproj"/>

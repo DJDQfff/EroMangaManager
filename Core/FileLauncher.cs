@@ -1,4 +1,3 @@
-
 using System.Runtime.InteropServices;
 
 namespace Core;
@@ -40,7 +39,7 @@ public partial class FileLauncher
             CreateNoWindow = true
         };
         psi.ArgumentList.Add(filePath);
-       return Process.Start(psi);
+        return Process.Start(psi);
     }
 
     /// <summary>在系统文件管理器中定位并选中文件/文件夹。</summary>
@@ -77,12 +76,14 @@ public partial class FileLauncher
     // ==================== 需求三：文件管理器定位 ====================
 
     private static void LocateOnWindows(string filePath)
-    {  // 文件夹：打开父目录并选中它（或用 explorer 直接打开，看你想要哪种语义）
+    {
+        // 文件夹：打开父目录并选中它（或用 explorer 直接打开，看你想要哪种语义）
         if (Directory.Exists(filePath))
         {
             Process.Start("explorer.exe", $"/select,\"{filePath}\"");
             return;
         }
+
         // 文件：用 Shell32 打开父目录并选中文件
         IntPtr pidlList = ILCreateFromPathW(filePath);
         if (pidlList == IntPtr.Zero) return;
@@ -125,19 +126,22 @@ public partial class FileLauncher
                 RedirectStandardError = true
             };
             foreach (var arg in new[]
-            {
-                "--session", "--print-reply",
-                "--dest=org.freedesktop.FileManager1",
-                "/org/freedesktop/FileManager1",
-                "org.freedesktop.FileManager1.ShowItems",
-                $"array:string:{uri}", "string:"
-            })
+                     {
+                         "--session", "--print-reply",
+                         "--dest=org.freedesktop.FileManager1",
+                         "/org/freedesktop/FileManager1",
+                         "org.freedesktop.FileManager1.ShowItems",
+                         $"array:string:{uri}", "string:"
+                     })
                 psi.ArgumentList.Add(arg);
 
             using var proc = Process.Start(psi);
             return proc != null && proc.WaitForExit(3000) && proc.ExitCode == 0;
         }
-        catch { return false; }
+        catch
+        {
+            return false;
+        }
     }
 
     // ==================== Windows P/Invoke ====================

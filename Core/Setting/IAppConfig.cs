@@ -129,7 +129,7 @@ public interface MangaOpenWay3
     /// 打开方式字符串都放这里，因为config.net还不支持集合，用这个代替，需要在外部再套一层集合操作
     /// ?的两个为默认设置，|后面跟的是打开exe
     /// </summary>
-    
+
 // 这个是以前设计给win用的，而且这些功能不用了
 //[DefaultValue("?InternalReadPage?OSRelated?explorer.exe")]
     [DefaultValue("?InternalReadPage?OSRelated?")]

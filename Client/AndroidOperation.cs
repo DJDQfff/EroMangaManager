@@ -1,9 +1,9 @@
-namespace Client
+namespace Client;
+
+internal class AndroidOperation
 {
-    class AndroidOperation
+    public static void Open(string filepath)
     {
-        public static void Open(string filepath)
-        {
 #if ANDROID
         Java.IO.File filelocation = new(filepath);
 
@@ -34,6 +34,5 @@ namespace Client
         // 5. 启动
         Android.App.Application.Context.StartActivity(intent);
 #endif
-        }
     }
 }

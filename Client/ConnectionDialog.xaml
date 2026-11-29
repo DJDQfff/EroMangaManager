@@ -15,96 +15,96 @@
 
     <StackPanel Spacing="4">
 
+        <TextBlock
+            HorizontalAlignment="Center"
+            Foreground="Gray"
+            Text="选择桌面端的 IP 地址" />
+
+        <!--  IP 地址输入部分  -->
+        <!--  使用 Grid 替代 StackPanel，让宽度自适应屏幕  -->
+        <Grid ColumnSpacing="4" ColumnDefinitions="*,auto,*,auto,*,auto,*">
+            <NumberBox
+                Grid.Column="0"
+                IsEnabled="False"
+                Maximum="255"
+                Minimum="0"
+                SpinButtonPlacementMode="Hidden"
+                Value="192" />
             <TextBlock
-                HorizontalAlignment="Center"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                FontWeight="Bold"
+                Text="." />
+            <NumberBox
+                Grid.Column="2"
+                IsEnabled="False"
+                Maximum="255"
+                Minimum="0"
+                SpinButtonPlacementMode="Hidden"
+                Value="168" />
+            <TextBlock
+                Grid.Column="3"
+                VerticalAlignment="Center"
+                FontWeight="Bold"
+                Text="." />
+            <NumberBox
+                x:Name="nbIP3"
+                Grid.Column="4"
+                Maximum="255"
+                Minimum="0"
+                SmallChange="1"
+                SpinButtonPlacementMode="Hidden"
+                Value="1" />
+            <TextBlock
+                Grid.Column="5"
+                VerticalAlignment="Center"
+                FontWeight="Bold"
+                Text="." />
+            <NumberBox
+                x:Name="nbIP4"
+                Grid.Column="6"
+                Maximum="255"
+                Minimum="0"
+                SmallChange="1"
+                SpinButtonPlacementMode="Hidden"
+                Value="1" />
+        </Grid>
+        <!--  端口输入部分  -->
+        <StackPanel
+            HorizontalAlignment="Center"
+            Orientation="Horizontal"
+            Spacing="4">
+            <TextBlock
+                Margin="0,0,8,0"
+                VerticalAlignment="Center"
+                FontSize="14"
                 Foreground="Gray"
-                Text="选择桌面端的 IP 地址" />
+                Text="端口" />
+            <NumberBox
+                x:Name="nbPort"
+                Width="90"
+                FontSize="16"
+                IsEnabled="False"
+                Maximum="65535"
+                Minimum="1"
+                SpinButtonPlacementMode="Compact"
+                Value="12965" />
+        </StackPanel>
 
-            <!--  IP 地址输入部分  -->
-            <!--  使用 Grid 替代 StackPanel，让宽度自适应屏幕  -->
-            <Grid ColumnSpacing="4" ColumnDefinitions="*,auto,*,auto,*,auto,*">
-                <NumberBox
-                    Grid.Column="0"
-                    IsEnabled="False"
-                    Maximum="255"
-                    Minimum="0"
-                    SpinButtonPlacementMode="Hidden"
-                    Value="192" />
-                <TextBlock
-                    Grid.Column="1"
-                    VerticalAlignment="Center"
-                    FontWeight="Bold"
-                    Text="." />
-                <NumberBox
-                    Grid.Column="2"
-                    IsEnabled="False"
-                    Maximum="255"
-                    Minimum="0"
-                    SpinButtonPlacementMode="Hidden"
-                    Value="168" />
-                <TextBlock
-                    Grid.Column="3"
-                    VerticalAlignment="Center"
-                    FontWeight="Bold"
-                    Text="." />
-                <NumberBox
-                    x:Name="nbIP3"
-                    Grid.Column="4"
-                    Maximum="255"
-                    Minimum="0"
-                    SmallChange="1"
-                    SpinButtonPlacementMode="Hidden"
-                    Value="1" />
-                <TextBlock
-                    Grid.Column="5"
-                    VerticalAlignment="Center"
-                    FontWeight="Bold"
-                    Text="." />
-                <NumberBox
-                    x:Name="nbIP4"
-                    Grid.Column="6"
-                    Maximum="255"
-                    Minimum="0"
-                    SmallChange="1"
-                    SpinButtonPlacementMode="Hidden"
-                    Value="1" />
-            </Grid>
-            <!--  端口输入部分  -->
-            <StackPanel
-                HorizontalAlignment="Center"
-                Orientation="Horizontal"
-                Spacing="4">
-                <TextBlock
-                    Margin="0,0,8,0"
-                    VerticalAlignment="Center"
-                    FontSize="14"
-                    Foreground="Gray"
-                    Text="端口" />
-                <NumberBox
-                    x:Name="nbPort"
-                    Width="90"
-                    FontSize="16"
-                    IsEnabled="False"
-                    Maximum="65535"
-                    Minimum="1"
-                    SpinButtonPlacementMode="Compact"
-                    Value="12965" />
-            </StackPanel>
+        <!--  错误提示  -->
+        <TextBlock
+            x:Name="txtError"
+            HorizontalAlignment="Center"
+            Foreground="Red"
+            TextWrapping="Wrap"
+            Visibility="Collapsed" />
 
-            <!--  错误提示  -->
-            <TextBlock
-                x:Name="txtError"
-                HorizontalAlignment="Center"
-                Foreground="Red"
-                TextWrapping="Wrap"
-                Visibility="Collapsed" />
-
-            <!--  加载进度条  -->
-            <ProgressBar
-                x:Name="progressBar"
-                Width="200"
-                HorizontalAlignment="Center"
-                IsIndeterminate="True"
-                Visibility="Collapsed" />
+        <!--  加载进度条  -->
+        <ProgressBar
+            x:Name="progressBar"
+            Width="200"
+            HorizontalAlignment="Center"
+            IsIndeterminate="True"
+            Visibility="Collapsed" />
     </StackPanel>
 </ContentDialog>
