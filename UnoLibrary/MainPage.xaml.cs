@@ -19,13 +19,11 @@ public sealed partial class MainPage : Page
         MainNavigationView.MenuItemsSource = pages.MainPages;
 
         MainNavigationView.FooterMenuItemsSource = pages.FooterPages;
+        
+        Loaded+= (s,e)=>       NavigateToPage(StringsEnum.Bookcase);
     }
 
-    public void OnNavigated()
-    {
-        //NavigateToPage<Bookcase>();
-        NavigateToPage(StringsEnum.Bookcase);
-    }
+
 
     private void MainNavigationView_ItemInvoked(
         NavigationView sender,

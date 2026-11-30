@@ -154,21 +154,32 @@ public partial class App : Application
         window.Content = shell;
         RootWindow = window;
 
-        var page = Services.GetRequiredService<MainPage>();
-        page.ServiceProvider = Services;
-        page.OnNavigated();
-
-        shell.SetPage<MainPage>(page);
-
+        // 先激活窗口，让视觉树挂载到已激活的窗口根上。
+        // Uno Skia 的手势识别（DoubleTapped / RightTapped）依赖控件所在的根已激活。
         window.Activate();
+
 #if DEBUG
-        string[] folders = ["/home/djdqfff/test"];
+        // net10.0-desktop 是跨平台 TFM，同一 DLL 要跑在 Windows/Linux 上，
+        // 编译期不确定运行平台（无 WINDOWS/LINUX 符号），因此用运行时检测区分测试目录。
+        string[] folders = OperatingSystem.IsWindows()
+            ? ["D:/test"]
+            : ["/mnt/Storage/test"];
 #else
         var folders = Services.GetRequiredService<DatabaseController>().MangaFolder_GetAllPaths();
 #endif
         var factory = Services.GetRequiredService<MangaFactory>();
-
         factory.GetAllFolders(folders);
-        await factory.StartInitial();
+
+        // 数据加载完成后再创建并挂载主页面：保证 Bookcase.SwitchToGroup 拿到的 group 已有数据。
+        // 若仍按旧顺序（先挂页面再加载数据），SwitchToGroup 会拷到空列表且之后无人刷新。
+        await factory.StartInitial();     
+        var mainPage = Services.GetRequiredService<MainPage>();
+        shell.SetPage<MainPage>(mainPage);   
+
+        mainPage.ServiceProvider = Services;
+       // mainPage. NavigateToPage(StringsEnum.Bookcase);
+
+   
+
     }
 }
