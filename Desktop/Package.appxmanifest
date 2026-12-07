@@ -1,0 +1,87 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+
+<Package
+        xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+        xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+        xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+        xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+        xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+        IgnorableNamespaces="uap rescap desktop2">
+
+    <Identity
+            Name="59570DJDQfff.121076A95F8D5"
+            Publisher="CN=457EFD62-D91C-4992-872B-0F5CE97FDC67"
+            Version="2026.12.6.0"/>
+
+    <mp:PhoneIdentity PhoneProductId="a654c5a0-7334-4f56-ab9e-7bdf85f9ef40"
+                      PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
+
+    <Properties>
+        <DisplayName>ms-resource:AppDisplayName</DisplayName>
+        <PublisherDisplayName>DJDQfff</PublisherDisplayName>
+        <Logo>Assets\AppIcons\StoreLogo.png</Logo>
+    </Properties>
+
+    <Dependencies>
+        <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0"/>
+    </Dependencies>
+
+    <Resources>
+        <Resource Language="x-generate"/>
+    </Resources>
+
+    <Applications>
+        <Application Id="App"
+                     Executable="$targetnametoken$.exe"
+                     EntryPoint="$targetentrypoint$">
+            <uap:VisualElements
+                    DisplayName="ms-resource:AppDisplayName"
+                    Description="ms-resource:Description"
+                    BackgroundColor="transparent"
+                    Square150x150Logo="Assets\AppIcons\Square150x150Logo.png"
+                    Square44x44Logo="Assets\AppIcons\Square44x44Logo.png">
+                <uap:DefaultTile Wide310x150Logo="Assets\AppIcons\Wide310x150Logo.png"
+                                 ShortName="ms-resource:AppDisplayName" Square71x71Logo="Assets\AppIcons\SmallTile.png"
+                                 Square310x310Logo="Assets\AppIcons\LargeTile.png">
+                    <uap:ShowNameOnTiles>
+                        <uap:ShowOn Tile="square150x150Logo"/>
+                        <uap:ShowOn Tile="wide310x150Logo"/>
+                        <uap:ShowOn Tile="square310x310Logo"/>
+                    </uap:ShowNameOnTiles>
+                </uap:DefaultTile>
+                <uap:SplashScreen Image="Assets\AppIcons\SplashScreen.png" BackgroundColor="transparent"/>
+                <uap:LockScreen BadgeLogo="Assets\AppIcons\BadgeLogo.png" Notification="badge"/>
+            </uap:VisualElements>
+        </Application>
+    </Applications>
+
+    <!--
+        防火墙入站放行：MSIX 部署服务在安装时自动注册该规则，卸载时自动移除，无需 UAC。
+        端口固定 12965（见 Server/ASPNETCoreServer.cs），这里只放行端口而不绑定 exe 路径，
+        因此重装到别的目录规则依然有效。
+        注意：Executable 必须等于包内 exe 的实际文件名（本项目 AssemblyName 为 Desktop）；
+        若以后修改 <AssemblyName>，这里要同步改，否则规则会静默失效。
+        Profile="all" 覆盖域/专用/公用网络——家用网络常被 Windows 判为“公用”，收窄会失效。
+        位置必须在 <Package> 级 <Extensions> 下；写到 <Application><Extensions> 里 MakeAppx 会拒绝：
+        80080204: The "windows.firewallRules" extension should be declared under <Package> extensions.
+    -->
+    <Extensions>
+        <desktop2:Extension Category="windows.firewallRules">
+            <desktop2:FirewallRules Executable="Desktop.exe">
+                <desktop2:Rule Direction="in"
+                               IPProtocol="TCP"
+                               Profile="all"
+                               LocalPortMin="12965"
+                               LocalPortMax="12965"/>
+            </desktop2:FirewallRules>
+        </desktop2:Extension>
+    </Extensions>
+
+    <Capabilities>
+        <rescap:Capability Name="runFullTrust"/>
+        <uap:Capability Name="picturesLibrary"/>
+        <Capability Name="codeGeneration"/>
+        <Capability Name="internetClientServer"/>
+        <Capability Name="privateNetworkClientServer"/>
+    </Capabilities>
+</Package>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<UserControl
+    x:Class="Desktop.UserControls.MangaOpenButton"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:uid="using:UnoLibrary.Strings"
+    mc:Ignorable="d">
+    <!--
+        默认打开方式切换按钮，按 ExePaths 的数量分三种形态（见 code-behind 的 UpdateState）：
+
+        · 0 个：隐藏。此时没有任何可选方式，控件没有信息量。
+        · 1 个：退化成禁用的普通 Button，只展示当前方式名，没有下拉箭头也不会弹菜单。
+        · ≥2 个：DropDownButton + MenuFlyout，菜单项在 Opening 时按 ExePaths 现场生成。
+                用 MenuFlyout 而不是 Flyout + ListBox：ListBox 是完整选择控件，依赖 ItemsPanel
+                测量和容器生成，塞进 Popup 的自动尺寸测量里容易量成 0 高度，
+                表现就是"弹出空菜单"；MenuFlyoutPresenter 自带最大高度和滚动。
+
+        两个按钮的 Content 都由 code-behind 赋值（UpdateState → GetDisplayText），
+        因为 DefaultWay 为空时要显示"系统关联"，否则只有一个 exe 又没选中默认方式时，
+        会出现一个空内容、不可交互的方块。
+        也别在调用处给这个控件写死 Width，文字加下拉箭头会被裁切。
+    -->
+    <Grid>
+        <Button x:Name="SingleWayButton" IsEnabled="False" Visibility="Collapsed" />
+
+        <DropDownButton
+            x:Name="OpenWayButton"
+            ToolTipService.ToolTip="{uid:Strings Uid=DefaultWay}"
+            Visibility="Collapsed">
+            <DropDownButton.Flyout>
+                <MenuFlyout x:Name="OpenWayMenu" Opening="OnOpenWayMenuOpening" />
+            </DropDownButton.Flyout>
+        </DropDownButton>
+    </Grid>
+</UserControl>

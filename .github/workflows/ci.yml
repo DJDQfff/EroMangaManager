@@ -1,0 +1,85 @@
+---
+# 日常 CI：只编译，不打包、不上传、不发版。
+# 存在的意义：release.yml 只在打 tag 时跑，编译错误（尤其是只有 Windows 头才会暴露的
+# WinUI XAML 错误，例如 MenuFlyout 没有 DataContext 的 WMC0011）会一直拖到发版当天才发现。
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_dispatch:
+
+env:
+  Configuration: Release
+  Desktop_Project: Desktop/Desktop.csproj
+  WindowsTargetFramework: net10.0-windows10.0.26100
+
+jobs:
+  # Uno/Skia 桌面目标（net10.0-desktop），四个平台各编一次，只验证能编过。
+  # 用原生架构的 runner 而不是 -r 交叉编译：UnoLibrary 里带了 android/browserwasm 目标，
+  # 传 -r 会让它们的 Mono 运行时包参与还原（Microsoft.NETCore.App.Runtime.Mono.<rid>
+  # 在 .NET 10 上没有对应版本，直接 NU1102），所以按 runner 架构编译才可靠。
+  build-desktop:
+    name: 编译 Desktop (${{ matrix.os_label }}-${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os_label: win,   arch: x64,   runner: windows-latest }
+          - { os_label: win,   arch: arm64, runner: windows-11-arm }
+          - { os_label: linux, arch: x64,   runner: ubuntu-latest }
+          - { os_label: linux, arch: arm64, runner: ubuntu-24.04-arm }
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 编译 net10.0-desktop（${{ matrix.os_label }}-${{ matrix.arch }}）
+        run: >
+          dotnet build ${{ env.Desktop_Project }}
+          -c ${{ env.Configuration }}
+          -f net10.0-desktop
+          -p:UnoDesktopOnly=true
+
+  # Windows 头（WinAppSDK）编译校验。release.yml 打包 MSIX 时走的就是这条链路，
+  # 但本地默认只编 net10.0-desktop，WinUI 专属的 XAML 错误只能在这里提前发现。
+  build-winui-head:
+    name: 编译 Windows 头 (win-x64)
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 设置 MSBuild
+        uses: microsoft/setup-msbuild@v1.3.1
+
+      - name: 还原依赖
+        # 与 release.yml 一致：只还原 Desktop 及其引用，收窄 UnoLibrary 的多目标，
+        # 避免为 android / browserwasm / ios 白白评估一轮。
+        run: dotnet restore $env:Desktop_Project -p:Configuration=$env:Configuration -p:UnoDesktopOnly=true
+
+      - name: 编译 net10.0-windows（WinUI XAML 会在这里被真正编译）
+        shell: pwsh
+        run: |
+          & msbuild $env:Desktop_Project `
+            "/t:Build" `
+            "/p:Configuration=$env:Configuration" `
+            "/p:Platform=x64" `
+            "/p:TargetFramework=$env:WindowsTargetFramework"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

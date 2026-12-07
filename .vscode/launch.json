@@ -1,0 +1,94 @@
+{
+  // 调试配置说明：
+  // - Desktop / Client 都是 Uno SingleProject，桌面目标统一用 net10.0-desktop（Skia Desktop，Windows 上为 Skia+Win32）
+  // - net10.0-windows10.0.26100 目标依赖 WinAppSDK/MSIX 打包，VS Code 下无法直接 F5，请用 Visual Studio 或命令行发布
+  // - "type": "Uno" 的移动端配置由 Uno Platform 扩展提供，需要先在状态栏 "Select project" 选中 Client
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Desktop (net10.0-desktop)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-desktop",
+      "program": "${workspaceFolder}/Desktop/bin/Debug/net10.0-desktop/Desktop.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/Desktop",
+      "env": {
+        "DOTNET_MODIFIABLE_ASSEMBLIES": "debug"
+      },
+      "console": "internalConsole",
+      "stopAtEntry": false,
+      "justMyCode": false
+    },
+    {
+      "name": "Client (net10.0-desktop)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-client-desktop",
+      "program": "${workspaceFolder}/Client/bin/Debug/net10.0-desktop/Client.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/Client",
+      "env": {
+        "DOTNET_MODIFIABLE_ASSEMBLIES": "debug"
+      },
+      "console": "internalConsole",
+      "stopAtEntry": false,
+      "justMyCode": false
+    },
+    {
+      "name": "Client WebAssembly (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5000",
+      "webRoot": "${workspaceFolder}/Client",
+      "inspectUri": "{wsProtocol}://{url.hostname}:{url.port}/_framework/debug/ws-proxy?browser={browserInspectUri}",
+      "timeout": 60000,
+      "preLaunchTask": "build-client-wasm",
+      "server": {
+        "runtimeExecutable": "dotnet",
+        "program": "run",
+        "args": [
+          "--no-build",
+          "-f",
+          "net10.0-browserwasm",
+          "--launch-profile",
+          "Client (WebAssembly)"
+        ],
+        "outputCapture": "std",
+        "timeout": 60000,
+        "cwd": "${workspaceFolder}/Client"
+      }
+    },
+    {
+      "name": "Client WebAssembly (Edge)",
+      "type": "msedge",
+      "request": "launch",
+      "url": "http://localhost:5000",
+      "webRoot": "${workspaceFolder}/Client",
+      "inspectUri": "{wsProtocol}://{url.hostname}:{url.port}/_framework/debug/ws-proxy?browser={browserInspectUri}",
+      "timeout": 60000,
+      "preLaunchTask": "build-client-wasm",
+      "server": {
+        "runtimeExecutable": "dotnet",
+        "program": "run",
+        "args": [
+          "--no-build",
+          "-f",
+          "net10.0-browserwasm",
+          "--launch-profile",
+          "Client (WebAssembly)"
+        ],
+        "outputCapture": "std",
+        "timeout": 60000,
+        "cwd": "${workspaceFolder}/Client"
+      }
+    },
+    {
+      // 需要：Android 模拟器已启动 + Uno 扩展状态栏已选中 Client
+      "name": "Client Android (Uno Debugger)",
+      "type": "Uno",
+      "request": "launch",
+      "preLaunchTask": "Uno: net10.0-android | Debug | android-x64"
+    }
+  ]
+}

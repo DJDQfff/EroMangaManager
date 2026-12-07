@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "unoplatform.vscode",
+    "ms-dotnettools.csdevkit",
+    "ms-dotnettools.csharp"
+  ],
+  "unwantedRecommendations": []
+}

@@ -1,0 +1,20 @@
+{
+  // Uno 官方模板里的基础设置：XAML 与 code-behind 折叠、global.json 按 jsonc 高亮
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.expand": false,
+  "explorer.fileNesting.patterns": {
+    "*.xaml": "$(capture).xaml.cs",
+    "*.csproj": "$(capture).csproj.user"
+  },
+  "files.associations": {
+    "global.json": "jsonc",
+    "*.slnx": "xml",
+    "*.props": "xml",
+    "*.targets": "xml"
+  },
+  // 显式指定解决方案，避免 C# Dev Kit / Uno 扩展在多解决方案或 .slnx 场景下猜测失败
+  "dotnet.defaultSolution": "EroMangaManager.slnx",
+  "dotnet.server.useOmnisharp": false,
+  // Uno 扩展的 XAML 语言服务日志级别：Error | Warning | Information | Debug | Trace
+  "unoplatform.xaml.loglevel": "Warning"
+}

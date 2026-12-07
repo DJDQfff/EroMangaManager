@@ -1,0 +1,315 @@
+name: Release All Platforms
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish_to_store:
+        description: '分支上试跑时是否顺带提交到 Microsoft Store（默认否）'
+        type: boolean
+        default: false
+
+jobs:
+  build-winapp:
+    runs-on: windows-latest
+    strategy:
+      # 一个架构挂了不要顺带把其他架构取消掉，否则日志里只剩「The operation was canceled」
+      fail-fast: false
+      matrix:
+        platform:
+          - { name: x64,   rid: win-x64 }
+          - { name: x86,   rid: win-x86 }
+          - { name: ARM64, rid: win-arm64 }
+    env:
+      Configuration: Release
+      WindowsTargetFramework: net10.0-windows10.0.26100
+      Desktop_Project: Desktop/Desktop.csproj
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 设置 MSBuild
+        uses: microsoft/setup-msbuild@v1.3.1
+
+      - name: 解码证书 PFX
+        shell: pwsh
+        run: |
+          $pfxBytes = [System.Convert]::FromBase64String("${{ secrets.CERTIFICATE_PFX }}")
+          $pfxPath = Join-Path $env:GITHUB_WORKSPACE "signing-cert.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, $pfxBytes)
+          Write-Host "PFX 大小: $((Get-Item $pfxPath).Length) 字节"
+
+      - name: 还原依赖
+        # 只还原 Desktop 及其引用项目，并把 UnoLibrary 的多目标收窄到 desktop/windows。
+        # 还原整个 slnx 会连带评估 android / browserwasm / ios 三个 TFM，CI 实测白花 2~3 分钟
+        # （3 个架构 job 各自浪费一次）；收窄后 assets.json 只含 desktop/windows + win-{x64,x86,arm64}。
+        run: dotnet restore $env:Desktop_Project -p:Configuration=$env:Configuration -p:UnoDesktopOnly=true
+
+      - name: 构建 MSIX（不签名，${{ matrix.platform.name }}）
+        shell: pwsh
+        run: |
+          $msbuildArgs = @(
+            $env:Desktop_Project,
+            "/t:Publish",
+            "/p:Configuration=$env:Configuration",
+            "/p:Platform=${{ matrix.platform.name }}",
+            "/p:RuntimeIdentifier=${{ matrix.platform.rid }}",
+            "/p:TargetFramework=$env:WindowsTargetFramework",
+            "/p:GenerateAppxPackageOnBuild=true",
+            "/p:AppxBundle=Never",
+            "/p:UapAppxPackageBuildMode=Sideloading",
+            "/p:AppxPackageSigningEnabled=false"
+          )
+          & msbuild @msbuildArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: 收集并签名 MSIX（${{ matrix.platform.name }}）
+        shell: pwsh
+        run: |
+          $platform = "${{ matrix.platform.name }}"
+          $rid      = "${{ matrix.platform.rid }}"
+          $binRoot  = "Desktop/bin"
+          Write-Host "搜索根目录: $binRoot（按 RID=$rid 过滤）"
+
+          $msix = Get-ChildItem -Path $binRoot -Filter "*.msix" -Recurse -ErrorAction SilentlyContinue |
+                  Where-Object { $_.FullName -like "*$rid*" -and $_.Extension -eq '.msix' } |
+                  Sort-Object LastWriteTime -Descending |
+                  Select-Object -First 1
+          if (-not $msix) {
+              Write-Error "❌ 在 $binRoot 下未找到 RID=$rid 的 MSIX 文件"
+              exit 1
+          }
+          Write-Host "找到: $($msix.FullName)"
+
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "signtool.exe" -Recurse -ErrorAction SilentlyContinue |
+                      Where-Object { $_.FullName -like "*\x64\*" } | Select-Object -First 1
+          if (-not $signtool) {
+              $signtool = Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -Filter "signtool.exe" -Recurse -ErrorAction SilentlyContinue |
+                          Where-Object { $_.FullName -like "*\x64\*" } | Select-Object -First 1
+          }
+          if (-not $signtool) { Write-Error "❌ 未找到 signtool.exe"; exit 1 }
+
+          $outDir = "publish/$platform-msix"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $target = Join-Path $outDir $msix.Name
+          Copy-Item $msix.FullName $target -Force
+
+          & $signtool.FullName sign /fd SHA256 /a `
+            /f "$env:GITHUB_WORKSPACE\signing-cert.pfx" `
+            /p "${{ secrets.CERTIFICATE_PASSWORD }}" `
+            $target
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $tag = "${{ github.ref_name }}"
+          if ($tag -match '^v(.+)$') {
+              $newName = "EroMangaManager-Desktop-WinApp-$($matches[1])-$platform.msix"
+          } else {
+              $newName = "EroMangaManager-Desktop-WinApp-$platform.msix"
+          }
+          Rename-Item $target $newName
+          Write-Host "✅ 已签名并重命名: $newName"
+
+      - name: 上传 MSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: msix-${{ matrix.platform.name }}
+          path: ./publish/${{ matrix.platform.name }}-msix/*.msix
+
+  build-msixbundle:
+    runs-on: windows-latest
+    needs: [build-winapp]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 下载所有 MSIX
+        uses: actions/download-artifact@v4
+        with:
+          pattern: msix-*
+          path: ./all-msix
+          merge-multiple: true
+
+      - name: 查找 makeappx 和 signtool
+        id: find-tools
+        shell: pwsh
+        run: |
+          $makeappx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "makeappx.exe" -Recurse -ErrorAction SilentlyContinue |
+                      Where-Object { $_.FullName -like "*\x64\*" } | Select-Object -First 1
+          if (-not $makeappx) { Write-Error "❌ 未找到 makeappx.exe"; exit 1 }
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "signtool.exe" -Recurse -ErrorAction SilentlyContinue |
+                      Where-Object { $_.FullName -like "*\x64\*" } | Select-Object -First 1
+          if (-not $signtool) { Write-Error "❌ 未找到 signtool.exe"; exit 1 }
+          "makeappx=$($makeappx.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "signtool=$($signtool.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: 打包为 MSIXBundle
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -match '^v(.+)$') {
+              $bundle = "publish/EroMangaManager-Desktop-WinApp-$($matches[1])-x64-x86-ARM64.msixbundle"
+          } else {
+              $bundle = "publish/EroMangaManager-Desktop-WinApp-x64-x86-ARM64.msixbundle"
+          }
+          New-Item -ItemType Directory -Force -Path "publish" | Out-Null
+          & "${{ steps.find-tools.outputs.makeappx }}" bundle /o /d "./all-msix" /p $bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "✅ Bundle 已生成: $bundle"
+
+      - name: 签名 MSIXBundle
+        shell: pwsh
+        run: |
+          [IO.File]::WriteAllBytes("$env:GITHUB_WORKSPACE\signing-cert.pfx", [Convert]::FromBase64String("${{ secrets.CERTIFICATE_PFX }}"))
+          $tag = "${{ github.ref_name }}"
+          if ($tag -match '^v(.+)$') {
+              $bundle = "publish/EroMangaManager-Desktop-WinApp-$($matches[1])-x64-x86-ARM64.msixbundle"
+          } else {
+              $bundle = "publish/EroMangaManager-Desktop-WinApp-x64-x86-ARM64.msixbundle"
+          }
+          & "${{ steps.find-tools.outputs.signtool }}" sign /fd SHA256 /a `
+            /f "$env:GITHUB_WORKSPACE\signing-cert.pfx" `
+            /p "${{ secrets.CERTIFICATE_PASSWORD }}" `
+            $bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "✅ Bundle 已签名"
+
+      - name: 上传 MSIXBundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: msixbundle
+          path: publish/*.msixbundle
+
+  build-android:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch:
+          - { rid: android-arm64, suffix: arm64-v8a }
+          - { rid: android-arm,   suffix: armeabi-v7a }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - run: dotnet workload install android
+
+      - name: 解码证书 PFX
+        shell: pwsh
+        run: |
+          $pfxBytes = [System.Convert]::FromBase64String("${{ secrets.CERTIFICATE_PFX }}")
+          $pfxPath = Join-Path $env:GITHUB_WORKSPACE "certificate.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, $pfxBytes)
+
+      - name: 构建 Android APK (${{ matrix.arch.suffix }})
+        shell: pwsh
+        run: |
+          dotnet publish Client/Client.csproj `
+            -f net10.0-android `
+            -r ${{ matrix.arch.rid }} `
+            -c Release `
+            -p:AndroidPackageFormats=apk `
+            -p:AndroidSigningKeyStore="$env:GITHUB_WORKSPACE\certificate.pfx" `
+            -p:AndroidSigningKeyPass="${{ secrets.CERTIFICATE_PASSWORD }}" `
+            -p:AndroidSigningStorePass="${{ secrets.CERTIFICATE_PASSWORD }}" `
+            -o ./publish/${{ matrix.arch.suffix }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $apk = Get-ChildItem ./publish/${{ matrix.arch.suffix }} -Filter "*-Signed.apk" -Recurse | Select-Object -First 1
+          if (-not $apk) { Write-Error "❌ 未生成签名 APK"; exit 1 }
+          $tag = "${{ github.ref_name }}"
+          if ($tag -match '^v(.+)$') {
+              $newName = "EroMangaManager-Client-Android-$($matches[1])-${{ matrix.arch.suffix }}-Signed.apk"
+          } else {
+              $newName = "EroMangaManager-Client-Android-${{ matrix.arch.suffix }}-Signed.apk"
+          }
+          Rename-Item $apk.FullName $newName
+          Write-Host "✅ 生成: $newName"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk-${{ matrix.arch.suffix }}
+          path: ./publish/${{ matrix.arch.suffix }}/*.apk
+
+  publish-to-store:
+    needs: [build-msixbundle]
+    # 只有推 tag 发版才自动提交商店；分支上 workflow_dispatch 必须显式勾 publish_to_store。
+    # 原因：提交商店是不可逆的外部动作，且它与 GitHub Release 互不依赖——
+    # 曾经在 test 分支上试跑时 Release 因「无 tag」失败，商店那边却照常提交成功。
+    if: startsWith(github.ref, 'refs/tags/') || inputs.publish_to_store
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: msixbundle
+          path: ./store-package
+
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: 安装 Microsoft Store CLI
+        uses: microsoft/microsoft-store-apppublisher@v1.4
+
+      - name: 配置 Store 凭据
+        run: >
+          msstore reconfigure
+          --tenantId ${{ secrets.AZURE_AD_TENANT_ID }}
+          --sellerId ${{ secrets.SELLER_ID }}
+          --clientId ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          --clientSecret ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+
+      - name: 发布 MSIXBundle 到 Store
+        shell: pwsh
+        run: |
+          $bundle = Get-ChildItem ./store-package -Filter "*.msixbundle" | Select-Object -First 1
+          if (-not $bundle) { Write-Error "❌ 未找到 msixbundle"; exit 1 }
+          msstore publish $bundle.FullName -id 9N7C8ZDQ1TJ8
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  release:
+    needs: [build-android, build-msixbundle]
+    # softprops/action-gh-release 必须有 tag 才能建 Release（分支上跑会报
+    # 「⚠️ GitHub Releases requires a tag」并把整个 run 判红）。
+    # 分支 dispatch 只做构建 + 出 artifact，不建 Release。
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            android-apk-*/*-Signed.apk
+            msix-x64/*.msix
+            msix-x86/*.msix
+            msix-ARM64/*.msix
+            msixbundle/*.msixbundle
+            DJDQfff_certificate.cer
+          name: ${{ github.ref_name }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
