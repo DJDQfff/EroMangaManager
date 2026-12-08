@@ -61,13 +61,10 @@ namespace WinApp.Views.FunctionChildPages
                 try
                 {
                     // TODO 重命名可能存在bug，如重复名称
-                    string oldname = book.FilePath;
-                    string? directory = Path.GetDirectoryName(oldname);
-                    // ✅ 使用 ThrowIfNull，编译器能完美追踪流分析！
-                    ArgumentNullException.ThrowIfNull(directory, $"无法从路径 '{oldname}' 中提取目录");
-                    string newname = Path.Combine(directory, text + ".zip");
-                    System.IO.File.Move(oldname, newname);
-                    book.FilePath = Path.Combine(book.FolderPath, text + ".zip");
+                    // 走 MoveManga：它会按 FolderManga / ArchiveManga 分别用 Directory.Move / File.Move，
+                    // 并且后缀取自 manga.Extension（这里原来写死 ".zip"，7z/rar 会被改名成 .zip，文件夹直接改名失败）
+                    string newpath = App.Services.GetRequiredService<MangaIO>().MoveManga(book, null, text);
+                    book.FilePath = newpath;
                 }
                 catch { }
             }

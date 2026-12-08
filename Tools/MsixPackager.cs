@@ -59,8 +59,8 @@ public class MsixPackager
         var makeappx = Directory.GetFiles(packtoolfolder).Single(x => x.EndsWith("makeappx.exe"));
         var signtool = Directory.GetFiles(packtoolfolder).Single(x => x.EndsWith("signtool.exe"));
 
-        string winappcsproj = Path.Combine(rootPath , "WinApp/WinApp.csproj");
-        string WinApp_bin = Path.Combine(rootPath , "WinApp/bin");
+        string winappcsproj = Path.Combine(rootPath , "WinApp" , "WinApp.csproj");
+        string WinApp_bin = Path.Combine(rootPath , "WinApp" , "bin");
 
         foreach (var platform in WindowsPlatforms)
         {

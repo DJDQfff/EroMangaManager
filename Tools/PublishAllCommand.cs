@@ -61,8 +61,8 @@ public class DotnetMakePackages
 
     public void BuildMsix()
     {
-        string winappcsproj = Path.Combine(rootPath, "WinApp/WinApp.csproj");
-        string WinApp_bin = Path.Combine(rootPath, "WinApp/bin");
+        string winappcsproj = Path.Combine(rootPath, "WinApp", "WinApp.csproj");
+        string WinApp_bin = Path.Combine(rootPath, "WinApp", "bin");
         foreach (var platform in WindowsPlatforms)
         {
             //var tempDirectory = Directory.CreateTempSubdirectory().FullName;
@@ -145,11 +145,14 @@ public class DotnetMakePackages
 
     public void PubllishAPK()
     {
-        string unoappcsproj = Path.Combine(rootPath, "UnoApp/UnoApp.csproj");
+        string unoappcsproj = Path.Combine(rootPath, "UnoApp", "UnoApp.csproj");
 
         string unorelease = Path.Combine(
             rootPath,
-            $"UnoApp/bin/{Configuration}/{AndroidTargetFramwork}"
+            "UnoApp",
+            "bin",
+            Configuration,
+            AndroidTargetFramwork
         );
 
         foreach (var runtime in AndroidRuntimeIdentifiers)

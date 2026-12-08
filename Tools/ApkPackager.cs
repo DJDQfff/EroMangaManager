@@ -34,10 +34,13 @@ public class ApkPackager
 
     public void PublishAPK ()
     {
-        string unoappcsproj = Path.Combine(rootPath , "UnoApp/UnoApp.csproj");
+        string unoappcsproj = Path.Combine(rootPath , "UnoApp" , "UnoApp.csproj");
         string unorelease = Path.Combine(
             rootPath ,
-            $"UnoApp/bin/{Configuration}/{AndroidTargetFramwork}"
+            "UnoApp" ,
+            "bin" ,
+            Configuration ,
+            AndroidTargetFramwork
         );
 
         foreach (var runtime in AndroidRuntimeIdentifiers)
