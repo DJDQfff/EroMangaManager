@@ -102,7 +102,7 @@
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
-                        <Border Background="{x:Bind Converter={StaticResource randomcolor}}">
+                        <Border Background="{x:Bind Converter={StaticResource RandomColor}}">
                             <TextBlock
                                 Margin="6,4,4,4"
                                 FontSize="16"

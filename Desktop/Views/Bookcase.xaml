@@ -29,7 +29,7 @@
                     x:Name="combochangefolder"
                     DisplayMemberPath="FolderPath"
                     ItemsSource="{x:Bind ObservableCollectionVM.MangasGroups, Mode=OneWay}"
-                    SelectedItem="{x:Bind settingViewModel.AppConfig.General.DefaultBookcaseFolder, Mode=TwoWay, Converter={StaticResource displayfolder}}"
+                    SelectedItem="{x:Bind settingViewModel.AppConfig.General.DefaultBookcaseFolder, Mode=TwoWay, Converter={StaticResource DisplayFolder}}"
                     SelectionChanged="Combochangefolder_SelectionChanged" />
             </CommandBar.Content>
 

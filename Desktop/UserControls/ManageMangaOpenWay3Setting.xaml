@@ -20,7 +20,7 @@
                 <RadioButtons.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
                         <RadioButton
-                            Content="{x:Bind Converter={StaticResource uistringconverter}}"
+                            Content="{x:Bind Converter={StaticResource UiStringConverter}}"
                             DataContext="{x:Bind}">
                             <RadioButton.ContextFlyout>
                                 <MenuFlyout x:Key="flyout">

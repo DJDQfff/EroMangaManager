@@ -3,6 +3,14 @@
 - [ ] 实现软件内自动为aspnetcore注册端口
   > 仅在package.manifest文件中配置，未验证是否生效
 
+- [ ] MSIX 清单中的端口声明仅对 MSIX 安装生效，以后导出 Desktop/Skia 桌面包时需要用户自行配置
+
+  > 目前端口放行是写在 `Package.appxmanifest` / `Package.Debug.appxmanifest` 的 `desktop2:FirewallRules` 里（LocalPort 12965），由 MSIX 部署服务在安装时自动注册、卸载时自动移除，只在 MSIX 安装的场景下有效。
+  > 等以后导出 Desktop/Skia（Windows 和 Linux）的自发布包时，没有 appxmanifest 可用，需要在 ServerPage 页面增加一行“配置指令”的提示，让用户自行一键配置端口放行，例如：
+  > - Windows：`netsh advfirewall firewall add rule name="EroMangaManager 12965" dir=in action=allow protocol=TCP localport=12965`
+  > - Linux：`sudo ufw allow 12965/tcp`（firewalld 则为 `sudo firewall-cmd --add-port=12965/tcp --permanent`）
+  > 端口号 12965 目前在 `Server/ASPNETCoreServer.cs`、`ServerPage.xaml.cs`、清单文件里多处硬编码，最好抽成常量/配置项统一引用，避免以后改端口时漏改。
+
 - [x] 实现远程控制功能：
   > - [ ]  内置webapplication：内嵌asp.net core的blazor，unolpatform的web端，远程通过网页即可访问
   > - [x] 内嵌httpapi：需要外部搭建客户端（如unoplatform的安卓端）
