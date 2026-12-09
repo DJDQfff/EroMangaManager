@@ -13,11 +13,11 @@
             <TextBlock
                 Width="200"
                 RelativePanel.AlignLeftWithPanel="True"
-                Text="{x:Bind TagName}" />
+                Text="{x:Bind TagName, Mode=OneWay}" />
             <TextBlock
                 Width="200"
                 RelativePanel.AlignRightWithPanel="True"
-                Text="{x:Bind TagValue}"
+                Text="{x:Bind TagValue, Mode=OneWay}"
                 TextAlignment="DetectFromContent" />
         </RelativePanel>
     </Grid>

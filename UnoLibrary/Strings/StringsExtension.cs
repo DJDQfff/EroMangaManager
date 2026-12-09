@@ -11,8 +11,6 @@ public partial class StringsExtension : MarkupExtension
     ///<summary> </summary>
     public StringsEnum Uid { get; set; }
 
-    // TODO 设置英语模式下，大小写模式
-    //public UpperMode CharcaterMode { set; get; }
     static StringsExtension()
     {
         //弄成静态，免得外部频繁改

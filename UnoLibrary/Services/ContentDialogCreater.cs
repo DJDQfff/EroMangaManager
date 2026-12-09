@@ -107,7 +107,7 @@ public partial class ContentDialogCreater(
     /// <returns></returns>
     public async Task RenameSourceFileInDialog(Manga eroManga, MangaIO mangaFileIO)
     {
-        // TODO 暂时放弃，不会写页面UI，写出来也丑。等EditTag功能好了，在改回EditTag页面
+        //  暂时放弃，不会写页面UI，写出来也丑。等EditTag功能好了，在改回EditTag页面
         RenameDialog renameDialog = new(eroManga, mangaFileIO, notifier)
         {
             XamlRoot = window!.Content!.XamlRoot,

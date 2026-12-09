@@ -7,17 +7,37 @@ namespace UnoLibrary.UserControls;
 /// </summary>
 public sealed partial class TagInfo : UserControl
 {
-    // TODO 可以考虑将 TagName 和 TagValue 改为依赖属性，以便在 XAML 中绑定和使用
+    public static readonly DependencyProperty TagNameProperty = DependencyProperty.Register(
+        nameof(TagName),
+        typeof(string),
+        typeof(TagInfo),
+        new PropertyMetadata(null)
+    );
 
     /// <summary>
     /// 标签名
     /// </summary>
-    public string? TagName { get; set; }
+    public string? TagName
+    {
+        get => (string?)GetValue(TagNameProperty);
+        set => SetValue(TagNameProperty, value);
+    }
+
+    public static readonly DependencyProperty TagValueProperty = DependencyProperty.Register(
+        nameof(TagValue),
+        typeof(string),
+        typeof(TagInfo),
+        new PropertyMetadata(null)
+    );
 
     /// <summary>
     /// 标签值
     /// </summary>
-    public string? TagValue { get; set; }
+    public string? TagValue
+    {
+        get => (string?)GetValue(TagValueProperty);
+        set => SetValue(TagValueProperty, value);
+    }
 
     /// <summary>
     /// 构造

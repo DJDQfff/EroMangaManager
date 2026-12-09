@@ -130,13 +130,10 @@ public class StringCollection<TSource, TArrayItem>
     /// 检索后面的array，统计item所有出现次数
     /// </summary>
     /// <param name="checkTargets"></param>
-    /// <param name="repeatItems"></param>
     /// <param name="index"></param>
     /// <param name="item"></param>
     private bool CountBehind(IList<CheckTarget> checkTargets, int index, TArrayItem[] item)
     {
-        // TODO 可以再一个参数最低出现次数，返回值修改为bool（是否达到最低值）
-        // TODO 还可以做一个版本，不统计所有次数，出现一定次数后停止然后返回bool
         if (!RepeatItemsList.Any(x => x.Items.SequenceEqual(item)))
         {
             RepeatItem repeatitem = new(item);
@@ -144,7 +141,7 @@ public class StringCollection<TSource, TArrayItem>
             {
                 var behindTarget = checkTargets[behindIndex];
 
-                //TODO 这里应该用相似匹配
+                // 这里应该用相似匹配
                 var count = CountRepeat(behindTarget.ParserArray, item);
                 if (count > 0)
                 {

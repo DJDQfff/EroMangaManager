@@ -49,8 +49,7 @@
 
   > 高版本的包好像更新修复了
 
-- [x] 
-  首先这个没有子文件夹检测，只能识别你选定的这个文件夹内的zip格式数量，识别不到子文件夹内的zip压缩包。他没有打标签功能，分类要自己整理完再压缩成zip格式，希望更新一个打标签功能，可以按标签进行分类，筛选同一标签下的本子观看。还有一个很大的问题，我用的是7z压成aip格式，在应用内打开图片顺序是混乱的，这个不知道是不是bug。
+- [x] 首先这个没有子文件夹检测，只能识别你选定的这个文件夹内的zip格式数量，识别不到子文件夹内的zip压缩包。他没有打标签功能，分类要自己整理完再压缩成zip格式，希望更新一个打标签功能，可以按标签进行分类，筛选同一标签下的本子观看。还有一个很大的问题，我用的是7z压成aip格式，在应用内打开图片顺序是混乱的，这个不知道是不是bug。
 
 - [x] 标签管理页面有三个控件无法显示英文
 
@@ -70,21 +69,17 @@
 
 - [x] ReaderVM的ShowAllEntry方法耗时很长，已知以下位置会触发bug，改为用Entry
 
-    - FindSameManga方法删除。在这个页面打开漫画后，删除很容易引发bug，文件越大越容易。未处理
+  - FindSameManga方法删除。在这个页面打开漫画后，删除很容易引发bug，文件越大越容易。未处理
 
-    - ReadPage的FilterThisImage，暂时隐藏
+  - ReadPage的FilterThisImage，暂时隐藏
 
-    - ReadPage的SaveImageAs方法，暂时隐藏
+  - ReadPage的SaveImageAs方法，暂时隐藏
 
 - [x] 添加文件夹，如果内容很多，页面卡
 
   > 源码的foreach使用List.ToArray ()后就解决了这个问题
 
-- [ ] 用readpage打开压缩包会在第一面卡住
-
-  > 懒得写这个了
-
-* [x] UWP中，efcore默认数据文件在数据LocaStata中，WinUI3 中，数据库文件在C:
+- [x] UWP中，efcore默认数据文件在数据LocaStata中，WinUI3 中，数据库文件在C:
   \Users\27431\AppData\Local\VirtualStore\Windows\SysWOW64\localdatabase.db这个文件夹里面
 
 - [x] 搜索Orange，会把一个包含在tag的本子搜出来

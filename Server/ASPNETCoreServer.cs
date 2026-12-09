@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using Core.DTOs;
 using Core.Models;
@@ -71,12 +72,115 @@ public class ASPNETCoreServer(
         AddLog?.Invoke(manga);
     }
 
-    // TODO 这个方法不准，优势获取到虚拟网卡（win），有时获取到本机环回地址（linux）
+    /// <summary>
+    /// 获取本机在局域网中的 IPv4 地址。
+    /// </summary>
+    /// <remarks>
+    /// 优先用 UDP socket「连接」一个外部地址，让内核按路由表选出默认出口网卡的源地址
+    /// （UDP 的 Connect 不会真的发包）。这样在 Windows 上不会取到 Hyper-V/VMware 的虚拟网卡，
+    /// 在 Linux 上也不会取到 127.0.0.1。
+    /// 没有默认路由时（离线、纯内网）退化为枚举网卡：跳过环回/隧道/虚拟网卡与 169.254 地址。
+    /// </remarks>
     private static string GetLocalIP()
     {
-        return Dns.GetHostEntry(Dns.GetHostName())
-            .AddressList.First(ip => ip.AddressFamily == AddressFamily.InterNetwork)
-            .ToString();
+        try
+        {
+            using var socket = new Socket(
+                AddressFamily.InterNetwork,
+                SocketType.Dgram,
+                ProtocolType.Udp
+            );
+            socket.Connect(new IPEndPoint(IPAddress.Parse("8.8.8.8"), 65530));
+
+            if (
+                socket.LocalEndPoint is IPEndPoint { Address: var address }
+                && !IPAddress.IsLoopback(address)
+            )
+                return address.ToString();
+        }
+        catch (SocketException) { }
+        catch (PlatformNotSupportedException) { }
+
+        return GetFallbackLocalIP();
+    }
+
+    /// <summary>
+    /// 兜底：按网卡类型优先级（有线 &gt; 无线 &gt; 其他）挑一个局域网 IPv4 地址，跳过虚拟网卡。
+    /// </summary>
+    private static string GetFallbackLocalIP()
+    {
+        try
+        {
+            var candidates = new List<(int Priority, string Address)>();
+
+            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.OperationalStatus != OperationalStatus.Up)
+                    continue;
+                if (ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
+                    continue;
+                if (IsVirtualAdapter(ni))
+                    continue;
+
+                int priority = ni.NetworkInterfaceType switch
+                {
+                    NetworkInterfaceType.Ethernet => 0,
+                    NetworkInterfaceType.Wireless80211 => 1,
+                    _ => 2,
+                };
+
+                foreach (var unicast in ni.GetIPProperties().UnicastAddresses)
+                {
+                    var ip = unicast.Address;
+                    if (ip.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ip))
+                        continue;
+                    if (IsApipa(ip)) // 169.254.x.x：DHCP 失败，客户端访问不到
+                        continue;
+
+                    candidates.Add((priority, ip.ToString()));
+                }
+            }
+
+            return candidates.Count == 0
+                ? IPAddress.Loopback.ToString()
+                : candidates.OrderBy(x => x.Priority).Select(x => x.Address).First();
+        }
+        catch (NetworkInformationException)
+        {
+            return IPAddress.Loopback.ToString();
+        }
+    }
+
+    /// <summary>名字/描述里带这些关键词的网卡（Hyper-V、VMware、Docker、各类 VPN 等）不作为对外地址</summary>
+    private static readonly string[] VirtualAdapterKeywords =
+    [
+        "virtual",
+        "vethernet",
+        "vmware",
+        "vmnet",
+        "virtualbox",
+        "vbox",
+        "hyper-v",
+        "docker",
+        "wsl",
+        "tailscale",
+        "zerotier",
+        "wireguard",
+        "openvpn",
+        "hamachi",
+        "loopback",
+    ];
+
+    private static bool IsVirtualAdapter(NetworkInterface ni) =>
+        VirtualAdapterKeywords.Any(keyword =>
+            ni.Description.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+            || ni.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+        );
+
+    private static bool IsApipa(IPAddress ip)
+    {
+        var bytes = ip.GetAddressBytes();
+        return bytes[0] == 169 && bytes[1] == 254;
     }
 
     public void ValidatePort(int expectedPort = 12965)
@@ -95,6 +199,10 @@ public class ASPNETCoreServer(
     {
         if (IsRunning)
             return;
+
+        // Ip 在构造时算过一次；启动时重算，避免 DI 初始化之后网络才就绪/切换了网络
+        Ip = GetLocalIP();
+
         var builder = WebApplication.CreateBuilder();
 
         // 添加这行代码，允许同步 IO，downloads中使用的是同步方法
@@ -118,7 +226,6 @@ public class ASPNETCoreServer(
         //  启用 CORS 中间件
         app.UseCors();
 
-        // TODO 需要让防火墙允许通过12965这个端口，目前只有手动开启，以后再程序里面自动打开
         // linux：sudo ufw allow from 192.168.0.0/24 to any port 12965 proto tcp
         app.Urls.Add("http://*:12965");
         MapHttpMethod(app);

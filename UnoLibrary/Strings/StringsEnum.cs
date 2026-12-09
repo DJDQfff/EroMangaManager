@@ -104,7 +104,7 @@ public enum StringsEnum
     AddCategory,
     IrregularName,
     SeriesMangas,
-    NeedRestart,
+    RestartToApply,
     Library,
     AddExe,
     InternalReadPage,

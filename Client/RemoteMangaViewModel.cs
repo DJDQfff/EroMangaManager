@@ -30,13 +30,6 @@ public partial class RemoteMangaViewModel(MangaAPIClient _client) : ObservableOb
         Mangas.Add(manga);
     }
 
-    private async Task AddManga_SetBase64(Manga manga)
-    {
-        // TODO 值转换器无法运行
-        var base64 = await _client.GetCoverBase64Async(manga.Guid);
-        manga.CoverUri = Convert.ToBase64String(base64);
-        Mangas.Add(manga);
-    }
 
     /// <summary>
     /// 异步下载封面到MemoryStream，转换为base64字符串，赋值给manga.CoverUri，并将 manga 添加到 Mangas 集合中

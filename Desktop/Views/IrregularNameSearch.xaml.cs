@@ -41,7 +41,7 @@ public sealed partial class IrregularNameSearch : Page
             if (
                 (
                     checkbox0.IsChecked == true
-                    && BracketBasedStringParser.CorrectBracketPairConut(book.FileDisplayName) == -1
+                    && BracketBasedStringParser.CorrectBracketPairCount(book.FileDisplayName) == -1
                 )
                 || (
                     checkbox1.IsChecked == true

@@ -35,7 +35,8 @@ public partial class App : Application
                 .Configure(host =>
                 {
                     host.UseLocalization()
-                        .ConfigureServices((context, services) =>
+                        .ConfigureServices(
+                            (context, services) =>
                             {
                                 services.AddSingleton<IPages, Pages>();
                                 services.AddSingleton<MainPage>();
@@ -55,8 +56,8 @@ public partial class App : Application
             FrameworkElement root = shell;
 
 #if UNO_SINGLE_WINDOW
-                // 单窗口平台：Uno 启动时已创建唯一的窗口，只能复用它，不能 new Window()
-                var window = Window.Current ?? new Window();
+            // 单窗口平台：Uno 启动时已创建唯一的窗口，只能复用它，不能 new Window()
+            var window = Window.Current ?? new Window();
 #else
             // Windows / Skia 桌面端支持多窗口，自己创建
             var window = new Window();
@@ -73,7 +74,8 @@ public partial class App : Application
             window.Activate();
 
             // Client 比 WinApp 多一步：Android 上先确认能连上服务端（连不上就弹强制连接框）
-            if (OperatingSystem.IsAndroid()) await EnsureServerConnectedAsync(root);
+            if (OperatingSystem.IsAndroid())
+                await EnsureServerConnectedAsync(root);
 
             // 连接成功后再让外壳导航到 NavigationPage
             if (mainPage.NavigateToPage(StringsEnum.Bookcase) is NavigationPage navigationPage)
@@ -98,7 +100,8 @@ public partial class App : Application
 
         try
         {
-            if (await client.CheckConnectionAsync()) return;
+            if (await client.CheckConnectionAsync())
+                return;
         }
         catch (Exception ex)
         {
@@ -115,7 +118,8 @@ public partial class App : Application
     /// <summary> 等待元素进入可视树（已经 Loaded 则立即返回） </summary>
     private static Task WaitForLoadedAsync(FrameworkElement element)
     {
-        if (element.IsLoaded) return Task.CompletedTask;
+        if (element.IsLoaded)
+            return Task.CompletedTask;
 
         var tcs = new TaskCompletionSource();
 
@@ -138,10 +142,10 @@ public partial class App : Application
             Margin = new Thickness(16),
         };
 #if UNO_SINGLE_WINDOW
-            if (Window.Current is { } window)
-            {
-                window.Content = text;
-            }
+        if (Window.Current is { } window)
+        {
+            window.Content = text;
+        }
 #else
         new Window { Content = text }.Activate();
 #endif
@@ -163,9 +167,9 @@ public partial class App : Application
         var factory = LoggerFactory.Create(builder =>
         {
 #if __WASM__
-                builder.AddProvider(
-                    new global::Uno.Extensions.Logging.WebAssembly.WebAssemblyConsoleLoggerProvider()
-                );
+            builder.AddProvider(
+                new global::Uno.Extensions.Logging.WebAssembly.WebAssemblyConsoleLoggerProvider()
+            );
 #elif __IOS__
             builder.AddProvider(new global::Uno.Extensions.Logging.OSLogLoggerProvider());
 

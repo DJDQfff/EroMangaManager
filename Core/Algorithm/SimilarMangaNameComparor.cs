@@ -43,17 +43,4 @@ public class SimilarNameComparor(IEnumerable<Manga> _books)
 
         // 对dic3里的本子，找出唯一，挪到dic1
     }
-
-    /// <summary>
-    /// </summary>
-    ///
-    /// <returns></returns>
-    public string FindUniqueName(Manga book)
-    {
-        // TODO 看看能不能用迭代器
-        if (!books.Contains(book))
-            throw new ArgumentException("传入本子不是要比较的一部分");
-        else
-            return mangaBookDictionary[book];
-    }
 }

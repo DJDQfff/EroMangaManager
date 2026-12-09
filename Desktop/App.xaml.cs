@@ -110,13 +110,21 @@ public partial class App : Application
                 .AppConfig.General.LanguageIndex switch
             {
                 1 => "en",
-                _ => "zhCN",
+                _ => "zh-CN", // 必须是 BCP-47（带连字符），且与 Strings\zh-CN 文件夹名一致
             };
-        // TODO 这是以前winapp的切换语言的方法，改道uno后还没替代方案
+
+        // 切换界面语言。以下结论均已实测/编译器验证，别再走回头路：
+        // - CultureInfo（CurrentUICulture / DefaultThreadCurrentUICulture）→ Uno 头实测无效；
+        // - ResourceContext.SetGlobalQualifierValue → Uno 上未实现（Uno0001，运行时不可用）；
+        // - Microsoft.Windows.ApplicationModel.Resources.ResourceManager → 同样未实现（Uno0001）；
+        // - ApplicationLanguages.PrimaryLanguageOverride → Uno 头已验证生效。
+        // 时机要求：必须在创建任何窗口/页面、以及第一次调用 ResourceLoader.GetString 之前执行。
+        // TODO 未验证在 WinAppSDK 头上能否可用；若无效，改回这条（WinApp 上已验证可用）：
         // Windows.ApplicationModel.Resources.Core.ResourceContext.SetGlobalQualifierValue(
         //     "Language",
         //     language
         // );
+        Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
 
         // 这是winapp上用的启动时确保运行时安装的，uno不清楚
         // DeploymentResult result = DeploymentManager.GetStatus();

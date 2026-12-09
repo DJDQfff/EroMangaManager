@@ -348,9 +348,6 @@
   <data name="NameWithoutBrackets" xml:space="preserve">
     <value>The file name is unparenthesed</value>
   </data>
-  <data name="NeedRestart" xml:space="preserve">
-    <value>A reboot is required</value>
-  </data>
   <data name="No" xml:space="preserve">
     <value>not</value>
   </data>
@@ -434,6 +431,9 @@
   </data>
   <data name="RenameFile" xml:space="preserve">
     <value>Rename the file</value>
+  </data>
+  <data name="RestartToApply" xml:space="preserve">
+    <value>Restart to apply</value>
   </data>
   <data name="Save" xml:space="preserve">
     <value>Save</value>

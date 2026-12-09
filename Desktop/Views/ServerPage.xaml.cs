@@ -87,7 +87,7 @@ public sealed partial class ServerPage : Page
                 this.DataContext = ServerViewmodel;
 
                 ServerViewmodel.ValidatePort(12965);
-                // TODO 如果设备安装了虚拟网卡（如hyperv等虚拟机），获取的ip不是正确ip
+              
                 txtFullAddress.Text = ServerViewmodel.FullAddress;
                 txtStatus.Text = "运行中";
                 statusDot.Background = new SolidColorBrush(

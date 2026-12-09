@@ -16,35 +16,32 @@ public class ZipEntryHelper
     /// <returns></returns>
     public async Task<BitmapImage> ToBitmapImage(IArchiveEntry entry)
     {
-        // TODO 内部可以优化，试试不复制内存流直接读取
-        BitmapImage bitmapImage = new();
+        using var data = new MemoryStream();
+        entry.WriteTo(data);
+        data.Position = 0;
 
-        MemoryStream imageStream = new();
+        if (!string.Equals(Path.GetExtension(entry.Key), ".webp", StringComparison.OrdinalIgnoreCase))
+            return await CreateBitmapAsync(data);
 
-        entry.WriteTo(imageStream);
-        imageStream.Position = 0;
-
-        //TODO webp好像可以支持，没试过
-        if (
-            string.Equals(Path.GetExtension(entry.Key), ".webp", StringComparison.OrdinalIgnoreCase)
-        )
+        try
         {
-            var image = SixLabors.ImageSharp.Image.Load(imageStream);
-
-            // TODO 这个MemoryStream总是返回null，不知道为什么
-            imageStream.Dispose();
-            imageStream = new MemoryStream();
-
-            image.SaveAsPng(imageStream);
-            imageStream.Position = 0;
+            return await CreateBitmapAsync(data);
         }
+        catch
+        {
+            data.Position = 0;
+            using var image = SixLabors.ImageSharp.Image.Load(data);
+            using var png = new MemoryStream();
+            image.SaveAsPng(png);
+            png.Position = 0;
+            return await CreateBitmapAsync(png);
+        }
+    }
 
-        var randomAccessStream = imageStream.AsRandomAccessStream();
-
-        randomAccessStream.Seek(0); //记得偏移量归零，
-
-        await bitmapImage.SetSourceAsync(randomAccessStream);
-
-        return bitmapImage;
+    private static async Task<BitmapImage> CreateBitmapAsync(MemoryStream data)
+    {
+        var bitmapImage = new BitmapImage();
+        await bitmapImage.SetSourceAsync(data.AsRandomAccessStream());
+        return bitmapImage; // SetSourceAsync 完成时数据已被复制到解码器，之后流可安全释放
     }
 }

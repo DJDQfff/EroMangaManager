@@ -26,7 +26,7 @@
             Orientation="Vertical"
             RelativePanel.AlignTopWithPanel="True">
             <setting:SettingsCard
-                Description="{uid:Strings Uid=NeedRestart}"
+                Description="{uid:Strings Uid=RestartToApply}"
                 Header="{uid:Strings Uid=AppUILanguage}">
                 <ComboBox
                     x:Name="UILanguageSetting"

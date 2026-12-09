@@ -348,9 +348,6 @@
   <data name="NameWithoutBrackets" xml:space="preserve">
     <value>文件名无括号</value>
   </data>
-  <data name="NeedRestart" xml:space="preserve">
-    <value>需要重启</value>
-  </data>
   <data name="No" xml:space="preserve">
     <value>否</value>
   </data>
@@ -434,6 +431,9 @@
   </data>
   <data name="RenameFile" xml:space="preserve">
     <value>重命名文件</value>
+  </data>
+  <data name="RestartToApply" xml:space="preserve">
+    <value>重启生效</value>
   </data>
   <data name="Save" xml:space="preserve">
     <value>保存</value>
