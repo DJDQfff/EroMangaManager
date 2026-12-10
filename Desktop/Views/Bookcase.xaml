@@ -10,15 +10,6 @@
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
     mc:Ignorable="d">
     <Grid Background="Transparent" RowDefinitions="auto,*">
-        <TextBlock
-            x:Name="Bookcase_HintTextBlock"
-            Grid.Row="0"
-            Grid.RowSpan="2"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            Style="{StaticResource HintTextBlockStyle}"
-            Text="{uid:Strings Uid=NoSelectedFolder}"
-            Visibility="Visible" />
         <CommandBar
             x:Name="BookcaseCommandBar"
             Grid.Row="0"
@@ -246,5 +237,27 @@
             MangaSource="{x:Bind FilterVm.DisplayMangas, Mode=OneWay}"
             ItemTemplateIndex="{x:Bind settingViewModel.AppConfig.General.MangasGridViewDataTemplateKey}"
             MangaOperationViewModel="{x:Bind MangaOperationViewModel, Mode=OneWay}" />
+
+        <!-- 已选择文件夹但筛选结果为空时的提示 -->
+        <TextBlock
+            x:Name="Bookcase_HintTextBlock"
+            Grid.Row="1"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Style="{StaticResource HintTextBlockStyle}"
+            Visibility="Collapsed" />
+
+        <!-- 空状态：未选择文件夹时覆盖整个页面（含 CommandBar） -->
+        <Border
+            x:Name="Bookcase_EmptyOverlay"
+            Grid.RowSpan="2"
+            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+            Visibility="Visible">
+            <TextBlock
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Style="{StaticResource HintTextBlockStyle}"
+                Text="{uid:Strings Uid=NoSelectedFolder}" />
+        </Border>
     </Grid>
 </Page>

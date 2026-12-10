@@ -1,4 +1,6 @@
-﻿namespace Desktop.Views;
+﻿using System.Collections.Specialized;
+
+namespace Desktop.Views;
 
 public sealed partial class Bookcase : Page, INotifyPropertyChanged
 {
@@ -44,8 +46,13 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged
             FilterVm?.DisplayMangas.Remove(manga);
         ObservableCollectionVM.EventAfterMoveMangaSource += manga =>
             FilterVm?.DisplayMangas.Remove(manga);
+        // 文件夹被移除（Library 页删除扫描文件夹等）时同步关闭当前书架
+        ObservableCollectionVM.MangasGroups.CollectionChanged += OnMangasGroupsChanged;
 
         _filterFactory = filterFactory;
+
+        // 每次进入页面（含启动、从 Library 跳转回来）都对齐一次页面状态
+        Loaded += async (_, _) => await SyncStateAsync();
     }
 
     #region 切换文件夹 / 分组
@@ -55,7 +62,14 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged
         SelectionChangedEventArgs e
     )
     {
-        if (e.AddedItems.Count > 0 && e.AddedItems[0] is MangasGroup g) await SwitchToGroup(g);
+        // 每次 SwitchToGroup 都会把 ComboBox 的选中项同步成当前 group，
+        // 这里跳过同一个 group，避免自己触发自己造成重复加载
+        if (
+            e.AddedItems.Count > 0
+            && e.AddedItems[0] is MangasGroup g
+            && !ReferenceEquals(g, _currentGroup)
+        )
+            await SwitchToGroup(g);
     }
 
     /// <summary>切换到一个 group：建 VM、刷新、加载封面</summary>
@@ -76,8 +90,72 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged
         FilterVm.RefreshDisplay();
 
         UpdateHintVisibility();
+        // 从 Library 跳转进来时不会经过 ComboBox，这里补一次选中同步
+        SyncComboSelection(group);
 
         await CoverSetter.MultiLoadWork(FilterVm.DisplayMangas, true, true);
+    }
+
+    /// <summary>
+    /// 把 ComboBox 的选中项同步成指定 group。
+    /// 避免"内容已切换，但 ComboBox 还是旧值/空值"。
+    /// </summary>
+    private void SyncComboSelection(MangasGroup group)
+    {
+        if (!ReferenceEquals(combochangefolder.SelectedItem, group))
+            combochangefolder.SelectedItem = group;
+    }
+
+    /// <summary>
+    /// 页面进入时对齐状态：
+    /// 1. 已有内容（如从 Library 跳转、或 ComboBox 初始选中已生效）→ 把 ComboBox 选中项同步过来；
+    /// 2. 没有内容（ComboBox 的初始双向绑定在某些时序下不会选中默认文件夹）→ 按配置里的默认文件夹兜底进入；
+    /// 3. 都没有则显示"未选择文件夹"空状态。
+    /// </summary>
+    private async Task SyncStateAsync()
+    {
+        if (FilterVm is not null)
+        {
+            if (_currentGroup is not null)
+                SyncComboSelection(_currentGroup);
+
+            UpdateHintVisibility();
+            return;
+        }
+
+        string? path = settingViewModel.AppConfig.General.DefaultBookcaseFolder;
+        var group = string.IsNullOrWhiteSpace(path)
+            ? null
+            : ObservableCollectionVM.MangasGroups.SingleOrDefault(x => x.FolderPath == path);
+
+        if (group is not null)
+            await SwitchToGroup(group);
+        else
+            UpdateHintVisibility();
+    }
+
+    /// <summary>
+    /// 分组集合变化：当前显示的文件夹已被移除（如在 Library 页删除扫描文件夹）时关闭书架
+    /// </summary>
+    private void OnMangasGroupsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        // Clear 触发的是 Reset，拿不到被移除的项，统一按"当前 group 是否还在集合里"判断
+        if (_currentGroup is null)
+            return;
+
+        if (ObservableCollectionVM.MangasGroups.Contains(_currentGroup))
+            return;
+
+        CloseCurrentGroup();
+    }
+
+    /// <summary>关闭当前书架显示，回到"未选择文件夹"的空状态</summary>
+    private void CloseCurrentGroup()
+    {
+        _currentGroup = null;
+        // 置空后 x:Bind 会把列表清空，空状态覆盖层随之显示
+        FilterVm = null;
+        UpdateHintVisibility();
     }
 
     #endregion
@@ -272,15 +350,23 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged
 
     private void UpdateHintVisibility()
     {
-        bool empty = FilterVm is null || FilterVm.FilteredCount == 0;
-        Bookcase_HintTextBlock.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        // 未选择文件夹：整页显示空状态覆盖层，CommandBar 与漫画列表一并隐藏
+        bool noFolderSelected = FilterVm is null;
 
-        if (FilterVm is null)
-            Bookcase_HintTextBlock.Text = /* NoSelectedFolder */
-                "未选择文件夹";
-        else
-            Bookcase_HintTextBlock.Text = /* NoMatchResult */
-                "无匹配结果";
+        BookcaseCommandBar.Visibility = noFolderSelected ? Visibility.Collapsed : Visibility.Visible;
+        Bookcase_GridView.Visibility = noFolderSelected ? Visibility.Collapsed : Visibility.Visible;
+        Bookcase_EmptyOverlay.Visibility = noFolderSelected ? Visibility.Visible : Visibility.Collapsed;
+
+        if (noFolderSelected)
+        {
+            Bookcase_HintTextBlock.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        Bookcase_HintTextBlock.Text = /* NoMatchResult */
+            "无匹配结果";
+        Bookcase_HintTextBlock.Visibility =
+            FilterVm!.FilteredCount == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     #endregion
