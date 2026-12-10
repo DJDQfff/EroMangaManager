@@ -210,8 +210,8 @@
   <data name="DeleteSourceFile" xml:space="preserve">
     <value>Delete the source file</value>
   </data>
-  <data name="DeletieModeDisabled" xml:space="preserve">
-    <value>Delete mode disabled: On WinMove to Recycle Bin only;On Linux,directly delte</value>
+  <data name="DeleteModeDisabled" xml:space="preserve">
+    <value>Delete mode disabled: Win moves to Recycle Bin; Linux deletes directly</value>
   </data>
   <data name="Description" xml:space="preserve">
     <value>This is a manga manager to manage and read your comics in zip format. The internal images must be in jpg, png, and webp formats</value>
@@ -277,10 +277,10 @@
     <value>Full screen</value>
   </data>
   <data name="FunctionOff" xml:space="preserve">
-    <value>Enabled</value>
+    <value>Disabled</value>
   </data>
   <data name="FunctionOn" xml:space="preserve">
-    <value>Disabled</value>
+    <value>Enabled</value>
   </data>
   <data name="GitHubFeedBack" xml:space="preserve">
     <value>Github feedback</value>
@@ -477,6 +477,9 @@
   <data name="ShowFolderBookcase" xml:space="preserve">
     <value>Displays the bookshelf</value>
   </data>
+  <data name="SkipDeleteConfirm" xml:space="preserve">
+    <value>Skip delete confirmation</value>
+  </data>
   <data name="Start" xml:space="preserve">
     <value>Begin</value>
   </data>
@@ -567,9 +570,6 @@ If you have love, take it yourself, and if you don't like it, don't spray it.
   <data name="WhetherPickSubFolder" xml:space="preserve">
     <value>Whether to add subfolders</value>
   </data>
-  <data name="WhetherShowDialogBeforeDelete" xml:space="preserve">
-    <value>No confirmation is required for deletion</value>
-  </data>
   <data name="Yes" xml:space="preserve">
     <value>be</value>
   </data>
@@ -578,5 +578,101 @@ If you have love, take it yourself, and if you don't like it, don't spray it.
   </data>
   <data name="ZipComic" xml:space="preserve">
     <value>Zip comic pack</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="DisplayMode" xml:space="preserve">
+    <value>Display mode</value>
+  </data>
+  <data name="All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="PagingPerPage" xml:space="preserve">
+    <value>Paged (20 per page)</value>
+  </data>
+  <data name="Filters" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="NameContains" xml:space="preserve">
+    <value>Name contains</value>
+  </data>
+  <data name="SizeMB" xml:space="preserve">
+    <value>Size (MB)</value>
+  </data>
+  <data name="Min" xml:space="preserve">
+    <value>Min</value>
+  </data>
+  <data name="Max" xml:space="preserve">
+    <value>Max</value>
+  </data>
+  <data name="ChapterCount" xml:space="preserve">
+    <value>Chapters</value>
+  </data>
+  <data name="ChapterName" xml:space="preserve">
+    <value>Chapter name</value>
+  </data>
+  <data name="ChapterNameContains" xml:space="preserve">
+    <value>Chapter name contains</value>
+  </data>
+  <data name="FileType" xml:space="preserve">
+    <value>File type</value>
+  </data>
+  <data name="Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="Archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="InputOrSelectTag" xml:space="preserve">
+    <value>Enter or select tags</value>
+  </data>
+  <data name="Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="ServerControl" xml:space="preserve">
+    <value>Service control</value>
+  </data>
+  <data name="ServerStopped" xml:space="preserve">
+    <value>Not started</value>
+  </data>
+  <data name="ServerStarting" xml:space="preserve">
+    <value>Starting...</value>
+  </data>
+  <data name="ServerRunning" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="ServerStarted" xml:space="preserve">
+    <value>Service started</value>
+  </data>
+  <data name="ServerStartFailed" xml:space="preserve">
+    <value>Failed to start</value>
+  </data>
+  <data name="ServerStart" xml:space="preserve">
+    <value>Start service</value>
+  </data>
+  <data name="ServerLogs" xml:space="preserve">
+    <value>Logs</value>
+  </data>
+  <data name="Address" xml:space="preserve">
+    <value>Address:</value>
+  </data>
+  <data name="AndroidAppDownload" xml:space="preserve">
+    <value>Android APP download</value>
+  </data>
+  <data name="Confirm" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="ViewStoreInBrowser" xml:space="preserve">
+    <value>View store in browser</value>
   </data>
 </root>

@@ -8,6 +8,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:Core.Models"
     xmlns:server="using:Server"
+    xmlns:uid="using:UnoLibrary.Strings"
     xmlns:uc="using:UnoLibrary.UserControls"
     xmlns:views="using:Desktop.Views"
     mc:Ignorable="d">
@@ -130,7 +131,7 @@
                     Margin="0,0,0,12"
                     FontSize="20"
                     FontWeight="SemiBold"
-                    Text="服务控制" />
+                    Text="{uid:Strings Uid=ServerControl}" />
 
                 <!--  状态指示  -->
                 <Border
@@ -149,7 +150,7 @@
                     Grid.Column="1"
                     VerticalAlignment="Center"
                     FontSize="14"
-                    Text="未启动" />
+                    Text="{uid:Strings Uid=ServerStopped}" />
 
                 <!--  IP 和端口  -->
                 <TextBlock
@@ -158,7 +159,7 @@
                     Margin="0,12,0,0"
                     VerticalAlignment="Center"
                     FontSize="14"
-                    Text="地址：" />
+                    Text="{uid:Strings Uid=Address}" />
                 <Border
                     Grid.Row="2"
                     Grid.Column="1"
@@ -177,7 +178,7 @@
                 <!--  错误提示  -->
                 <HyperlinkButton
                     Grid.Row="3"
-                    Content="Android APP Download"
+                    Content="{uid:Strings Uid=AndroidAppDownload}"
                     NavigateUri="https://github.com/DJDQfff/EroMangaManager/releases/latest" />
 
                 <TextBlock
@@ -199,7 +200,7 @@
                     Margin="0,16,0,0"
                     HorizontalAlignment="Stretch"
                     Click="BtnStart_Click"
-                    Content="启动服务"
+                    Content="{uid:Strings Uid=ServerStart}"
                     CornerRadius="6" />
                 <!--  加载动画  -->
                 <ProgressRing
@@ -225,13 +226,13 @@
                         VerticalAlignment="Center"
                         FontSize="16"
                         FontWeight="SemiBold"
-                        Text="运行日志" />
+                        Text="{uid:Strings Uid=ServerLogs}" />
                     <Button
                         x:Name="btnClearLog"
                         Grid.Column="1"
                         Height="28"
                         Click="{x:Bind ServerViewmodel.ClearLogs}"
-                        Content="清除"
+                        Content="{uid:Strings Uid=Clear}"
                         FontSize="12" />
                 </Grid>
 

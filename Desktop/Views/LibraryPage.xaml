@@ -128,7 +128,7 @@
         </ListView>
         <TextBlock
             Grid.Row="4"
-            Text="错误"
+            Text="{uid:Strings Uid=Error}"
             Visibility="Collapsed" />
         <ListView
             Grid.Row="5"

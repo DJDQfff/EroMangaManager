@@ -1,4 +1,6 @@
-﻿namespace Core.Setting;
+﻿using Config.Net;
+
+namespace Core.Setting;
 
 /// <summary>
 /// 设置项总和
@@ -30,10 +32,15 @@ public interface General
     bool IsFilterImageOn { set; get; }
 
     /// <summary>
-    /// 是否在删除前显示对话框
+    /// 删除时跳过确认对话框（true = 直接删除，不再询问）
     /// </summary>
+    /// <remarks>
+    /// 旧名 WhetherShowDialogBeforeDelete 与真实行为相反（true 时不弹框），故改名；
+    /// Alias 用于兼容已存在的 ini 配置。
+    /// </remarks>
     [DefaultValue(true)]
-    bool WhetherShowDialogBeforeDelete { set; get; }
+    [Option(Alias = "WhetherShowDialogBeforeDelete")]
+    bool SkipDeleteConfirm { set; get; }
 
     /// <summary>
     /// 文件删除设置

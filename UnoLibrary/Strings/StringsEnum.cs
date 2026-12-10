@@ -4,7 +4,7 @@
 public enum StringsEnum
 {
     Setting,
-    DeletieModeDisabled,
+    DeleteModeDisabled,
     Method3,
     Method4,
     UsageLong,
@@ -319,8 +319,119 @@ public enum StringsEnum
     WhetherOpenFilterImageFunction,
 
     ///<summary></summary>
-    WhetherShowDialogBeforeDelete,
+    SkipDeleteConfirm,
 
     ///<summary></summary>
     Yes,
+
+    ///<summary></summary>
+    AccessDenied,
+
+    ///<summary></summary>
+    ExportFailed,
+
+    ///<summary></summary>
+    OpenAsAZipComic,
+
+    ///<summary></summary>
+    OpenFailed,
+
+    ///<summary></summary>
+    ZipComic,
+
+    ///<summary></summary>
+    Filter,
+
+    ///<summary></summary>
+    DisplayMode,
+
+    ///<summary></summary>
+    All,
+
+    ///<summary></summary>
+    PagingPerPage,
+
+    ///<summary></summary>
+    Filters,
+
+    ///<summary></summary>
+    Name,
+
+    ///<summary></summary>
+    NameContains,
+
+    ///<summary></summary>
+    SizeMB,
+
+    ///<summary></summary>
+    Min,
+
+    ///<summary></summary>
+    Max,
+
+    ///<summary></summary>
+    ChapterCount,
+
+    ///<summary></summary>
+    ChapterName,
+
+    ///<summary></summary>
+    ChapterNameContains,
+
+    ///<summary></summary>
+    FileType,
+
+    ///<summary></summary>
+    Folder,
+
+    ///<summary></summary>
+    Archive,
+
+    ///<summary></summary>
+    InputOrSelectTag,
+
+    ///<summary></summary>
+    Apply,
+
+    ///<summary></summary>
+    Clear,
+
+    ///<summary></summary>
+    Error,
+
+    ///<summary></summary>
+    ServerControl,
+
+    ///<summary></summary>
+    ServerStopped,
+
+    ///<summary></summary>
+    ServerStarting,
+
+    ///<summary></summary>
+    ServerRunning,
+
+    ///<summary></summary>
+    ServerStarted,
+
+    ///<summary></summary>
+    ServerStartFailed,
+
+    ///<summary></summary>
+    ServerStart,
+
+    ///<summary></summary>
+    ServerLogs,
+
+    ///<summary></summary>
+    Address,
+
+    ///<summary></summary>
+    AndroidAppDownload,
+
+    ///<summary></summary>
+    Confirm,
+
+    ///<summary></summary>
+    ViewStoreInBrowser,
 }

@@ -1,7 +1,6 @@
 // To learn more about WinUI, the WinUI project structure,
 // and more about our project templates, see: http://aka.ms/winui-project-info.
 
-
 using Desktop.Interop;
 using Desktop.Views;
 
@@ -32,57 +31,59 @@ public partial class App : Application
             .Configure(host =>
             {
                 host.UseLocalization()
-                    .ConfigureServices((context, services) =>
-                    {
-                        //services.AddSingleton<SimpleService>();
-                        services.AddSingleton<IPages, Pages>();
-                        //无其他依赖项
-                        services.AddSingleton<ASPNETCoreServer>();
-                        services.AddTransient<ClipboardHelper>();
-                        services.AddTransient<ZipEntryHelper>();
-                        services.AddTransient<MangaStreamProvider>();
-                        services.AddTransient<Exporter>();
-                        services.AddTransient<MangaIO, MangaIO_WinAppSDK>();
-                        services.AddSingleton<CoverSetter>();
-                        services.AddSingleton<ObservableCollectionVM>();
-                        services.AddTransient<ISettingFilePath, WinUISetting>();
-                        services.AddTransient<StorageFolderHelper>();
-                        //依赖前面的
-                        services.AddTransient<Translator>();
-                        services.AddSingleton<CoverHelper>();
-                        services.AddSingleton<UnoLibrary.MainShell>();
-                        // Window 由 OnLaunched 创建后赋给 RootWindow，这里用工厂取同一个实例
-                        services.AddSingleton<Window>(sp => RootWindow!);
-                        services.AddSingleton<MangaFactory>();
-                        services.AddSingleton<SettingViewModel>();
-                        services.AddTransient<TagCategorySelect>();
-                        services.AddSingleton<ManageTagsViewModel2>();
-                        services.AddTransient<ContentDialogCreater>();
-                        //Pages
-                        services.AddSingleton<MainPage>();
-                        services.AddTransient<CommonSettingPage>();
-                        services.AddTransient<SettingPage>();
-                        services.AddSingleton<Bookcase>();
-                        services.AddTransient<UsageDocumentPage>();
-                        services.AddTransient<UpdateRecordsPage>();
-                        services.AddTransient<LibraryPage>();
-                        services.AddTransient<GlobalSearchPage>();
-                        services.AddTransient<TagsManagePage>();
-                        services.AddTransient<FindSameManga>();
-                        services.AddTransient<IrregularNameSearch>();
-                        services.AddSingleton<ServerPage>();
-                        services.AddSingleton<INotifier, Notifier>();
-                        services.AddSingleton<MangaOperationViewModel>();
-                        //services.AddTransient<SearchMangaViewModel>();
-                        services.AddSingleton<SearchFilterViewModelFactory>();
-                        //数据库
-                        services.AddDbContextFactory<DataBase_Version3>(options =>
-                            options.UseSqlite(
-                                $"Data Source={ApplicationData.Current.LocalFolder.Path}/localdatabase.db"
-                            )
-                        );
-                        services.AddTransient<DatabaseController>();
-                    });
+                    .ConfigureServices(
+                        (context, services) =>
+                        {
+                            //services.AddSingleton<SimpleService>();
+                            services.AddSingleton<IPages, Pages>();
+                            //无其他依赖项
+                            services.AddSingleton<ASPNETCoreServer>();
+                            services.AddTransient<ClipboardHelper>();
+                            services.AddTransient<ZipEntryHelper>();
+                            services.AddTransient<MangaStreamProvider>();
+                            services.AddTransient<Exporter>();
+                            services.AddTransient<MangaIO, MangaIO_WinAppSDK>();
+                            services.AddSingleton<CoverSetter>();
+                            services.AddSingleton<ObservableCollectionVM>();
+                            services.AddTransient<ISettingFilePath, WinUISetting>();
+                            services.AddTransient<StorageFolderHelper>();
+                            //依赖前面的
+                            services.AddTransient<Translator>();
+                            services.AddSingleton<CoverHelper>();
+                            services.AddSingleton<UnoLibrary.MainShell>();
+                            // Window 由 OnLaunched 创建后赋给 RootWindow，这里用工厂取同一个实例
+                            services.AddSingleton<Window>(sp => RootWindow!);
+                            services.AddSingleton<MangaFactory>();
+                            services.AddSingleton<SettingViewModel>();
+                            services.AddTransient<TagCategorySelect>();
+                            services.AddSingleton<ManageTagsViewModel2>();
+                            services.AddTransient<ContentDialogCreater>();
+                            //Pages
+                            services.AddSingleton<MainPage>();
+                            services.AddTransient<CommonSettingPage>();
+                            services.AddTransient<SettingPage>();
+                            services.AddSingleton<Bookcase>();
+                            services.AddTransient<UsageDocumentPage>();
+                            services.AddTransient<UpdateRecordsPage>();
+                            services.AddTransient<LibraryPage>();
+                            services.AddTransient<GlobalSearchPage>();
+                            services.AddTransient<TagsManagePage>();
+                            services.AddTransient<FindSameManga>();
+                            services.AddTransient<IrregularNameSearch>();
+                            services.AddSingleton<ServerPage>();
+                            services.AddSingleton<INotifier, Notifier>();
+                            services.AddSingleton<MangaOperationViewModel>();
+                            //services.AddTransient<SearchMangaViewModel>();
+                            services.AddSingleton<SearchFilterViewModelFactory>();
+                            //数据库
+                            services.AddDbContextFactory<DataBase_Version3>(options =>
+                                options.UseSqlite(
+                                    $"Data Source={ApplicationData.Current.LocalFolder.Path}/localdatabase.db"
+                                )
+                            );
+                            services.AddTransient<DatabaseController>();
+                        }
+                    );
             });
 
         Services = appBuilder.Build().Services;
@@ -106,12 +107,12 @@ public partial class App : Application
         //}
 
         var language = Services
-                .GetRequiredService<SettingViewModel>()
-                .AppConfig.General.LanguageIndex switch
-            {
-                1 => "en",
-                _ => "zh-CN", // 必须是 BCP-47（带连字符），且与 Strings\zh-CN 文件夹名一致
-            };
+            .GetRequiredService<SettingViewModel>()
+            .AppConfig.General.LanguageIndex switch
+        {
+            1 => "en",
+            _ => "zh-CN", // 必须是 BCP-47（带连字符），且与 Strings\zh-CN 文件夹名一致
+        };
 
         // 切换界面语言。以下结论均已实测/编译器验证，别再走回头路：
         // - CultureInfo（CurrentUICulture / DefaultThreadCurrentUICulture）→ Uno 头实测无效；
@@ -119,7 +120,7 @@ public partial class App : Application
         // - Microsoft.Windows.ApplicationModel.Resources.ResourceManager → 同样未实现（Uno0001）；
         // - ApplicationLanguages.PrimaryLanguageOverride → Uno 头已验证生效。
         // 时机要求：必须在创建任何窗口/页面、以及第一次调用 ResourceLoader.GetString 之前执行。
-        // TODO 未验证在 WinAppSDK 头上能否可用；若无效，改回这条（WinApp 上已验证可用）：
+        // 这是旧的 WinUI/WinAppSDK 里 ResourceContext.SetGlobalQualifierValue 的替代方案，Uno 头不支持 SetGlobalQualifierValue。
         // Windows.ApplicationModel.Resources.Core.ResourceContext.SetGlobalQualifierValue(
         //     "Language",
         //     language
@@ -153,11 +154,8 @@ public partial class App : Application
 
         // 共享主界面（UnoLibrary.MainWindow）+ Desktop 自己的窗口
         var shell = Services.GetRequiredService<MainShell>();
-        var title = StringsExtension.ResourceLoader.GetString("AppDisplayName");
-        var window = new Window
-        {
-            Title = title,
-        };
+        var title = StringsExtension.ResourceLoader.GetString(nameof(StringsEnum.AppDisplayName));
+        var window = new Window { Title = title };
         #region 一个bug
         // ══════════════════════════════════════════════════════════════════════════
         // 【重要：不要删除此段注释，也不要删除下面这两行被注释掉的错误代码】
@@ -260,9 +258,7 @@ public partial class App : Application
 #if DEBUG
         // net10.0-desktop 是跨平台 TFM，同一 DLL 要跑在 Windows/Linux 上，
         // 编译期不确定运行平台（无 WINDOWS/LINUX 符号），因此用运行时检测区分测试目录。
-        string[] folders = OperatingSystem.IsWindows()
-            ? ["D:/test"]
-            : ["/mnt/Storage/test"];
+        string[] folders = OperatingSystem.IsWindows() ? ["D:/test"] : ["/mnt/Storage/test"];
 #else
         var folders = Services.GetRequiredService<DatabaseController>().MangaFolder_GetAllPaths();
 #endif
@@ -271,14 +267,11 @@ public partial class App : Application
 
         // 数据加载完成后再创建并挂载主页面：保证 Bookcase.SwitchToGroup 拿到的 group 已有数据。
         // 若仍按旧顺序（先挂页面再加载数据），SwitchToGroup 会拷到空列表且之后无人刷新。
-        await factory.StartInitial();     
+        await factory.StartInitial();
         var mainPage = Services.GetRequiredService<MainPage>();
-        shell.SetPage<MainPage>(mainPage);   
+        shell.SetPage<MainPage>(mainPage);
 
         mainPage.ServiceProvider = Services;
-       // mainPage. NavigateToPage(StringsEnum.Bookcase);
-
-   
-
+        // mainPage. NavigateToPage(StringsEnum.Bookcase);
     }
 }

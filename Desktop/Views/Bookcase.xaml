@@ -56,26 +56,26 @@
             </AppBarElementContainer>
 
             <!-- ===================== 筛选 ===================== -->
-            <AppBarButton AllowFocusOnInteraction="True" Icon="Filter" Label="筛选">
+            <AppBarButton AllowFocusOnInteraction="True" Icon="Filter" Label="{uid:Strings Uid=Filter}">
                 <AppBarButton.Flyout>
                     <Flyout x:Name="FilterFlyout">
                         <ScrollViewer MaxHeight="520">
                             <StackPanel Width="320" Spacing="10">
                                 <!-- ===== 显示模式 ===== -->
-                                <TextBlock FontWeight="SemiBold" Text="显示模式" />
+                                <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=DisplayMode}" />
                                 <RadioButtons
                                     x:Name="DisplayModeRadio"
                                     MaxColumns="2"
                                     SelectedIndex="1"
                                     SelectionChanged="DisplayModeRadio_SelectionChanged">
-                                    <RadioButton Content="全部" Tag="0" />
-                                    <RadioButton Content="分页（每页 20）" Tag="1" />
+                                    <RadioButton Content="{uid:Strings Uid=All}" Tag="0" />
+                                    <RadioButton Content="{uid:Strings Uid=PagingPerPage}" Tag="1" />
                                 </RadioButtons>
 
                                 <MenuFlyoutSeparator />
 
                                 <!-- ===== 筛选条件 ===== -->
-                                <TextBlock FontWeight="SemiBold" Text="筛选条件" />
+                                <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=Filters}" />
 
                                 <!-- 名称 -->
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -84,12 +84,12 @@
                                         Grid.Column="0"
                                         MinWidth="0"
                                         VerticalAlignment="Center"
-                                        Content="名称" />
+                                        Content="{uid:Strings Uid=Name}" />
                                     <TextBox
                                         x:Name="TxtName"
                                         Grid.Column="1"
                                         VerticalAlignment="Center"
-                                        PlaceholderText="包含名称关键字"
+                                        PlaceholderText="{uid:Strings Uid=NameContains}"
 
                                         IsEnabled="{x:Bind (x:Boolean)ChkName.IsChecked, Mode=OneWay, FallbackValue=False}" />
                                     <!--后面还有几个类似地方。
@@ -105,19 +105,19 @@
                                         Grid.Column="0"
                                         MinWidth="0"
                                         VerticalAlignment="Center"
-                                        Content="大小 (MB)" />
+                                        Content="{uid:Strings Uid=SizeMB}" />
                                     <TextBox
                                         x:Name="TxtSizeMin"
                                         Grid.Column="1"
                                         VerticalAlignment="Center"
-                                        PlaceholderText="最小"
+                                        PlaceholderText="{uid:Strings Uid=Min}"
                                         IsEnabled="{x:Bind (x:Boolean)ChkSize.IsChecked, Mode=OneWay, FallbackValue=False}" />
                                     <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="~" />
                                     <TextBox
                                         x:Name="TxtSizeMax"
                                         Grid.Column="3"
                                         VerticalAlignment="Center"
-                                        PlaceholderText="最大"
+                                        PlaceholderText="{uid:Strings Uid=Max}"
                                         IsEnabled="{x:Bind (x:Boolean)ChkSize.IsChecked, Mode=OneWay, FallbackValue=False}" />
                                 </Grid>
 
@@ -128,19 +128,19 @@
                                         Grid.Column="0"
                                         MinWidth="0"
                                         VerticalAlignment="Center"
-                                        Content="章节数" />
+                                        Content="{uid:Strings Uid=ChapterCount}" />
                                     <TextBox
                                         x:Name="TxtChapterMin"
                                         Grid.Column="1"
                                         VerticalAlignment="Center"
-                                        PlaceholderText="最小"
+                                        PlaceholderText="{uid:Strings Uid=Min}"
                                         IsEnabled="{x:Bind (x:Boolean)ChkChapter.IsChecked, Mode=OneWay, FallbackValue=False}" />
                                     <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="~" />
                                     <TextBox
                                         x:Name="TxtChapterMax"
                                         Grid.Column="3"
                                         VerticalAlignment="Center"
-                                        PlaceholderText="最大"
+                                        PlaceholderText="{uid:Strings Uid=Max}"
                                         IsEnabled="{x:Bind (x:Boolean)ChkChapter.IsChecked, Mode=OneWay, FallbackValue=False}" />
                                 </Grid>
                                 <!-- 章节名 -->
@@ -150,36 +150,36 @@
                                         Grid.Column="0"
                                         MinWidth="0"
                                         VerticalAlignment="Center"
-                                        Content="章节名" />
+                                        Content="{uid:Strings Uid=ChapterName}" />
                                     <TextBox
                                         x:Name="TxtChapterName"
                                         Grid.Column="1"
                                         VerticalAlignment="Center"
-                                        PlaceholderText="包含章节名关键字"
+                                        PlaceholderText="{uid:Strings Uid=ChapterNameContains}"
                                         IsEnabled="{x:Bind (x:Boolean)ChkChapterName.IsChecked, Mode=OneWay, FallbackValue=False}" />
                                 </Grid>
                                 <!-- 类型 -->
-                                <TextBlock FontWeight="SemiBold" Text="文件类型" />
+                                <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=FileType}" />
                                 <StackPanel x:Name="FilterTypePanel" Orientation="Horizontal" Spacing="2">
                                     <CheckBox
                                         x:Name="ChkFolder"
-                                        Content="文件夹"
+                                        Content="{uid:Strings Uid=Folder}"
                                         IsChecked="True"
                                         Tag="__folder__"
                                         Unchecked="TypeCheckBox_Unchecked" />
                                     <CheckBox
                                         x:Name="ChkZip"
-                                        Content="压缩包"
+                                        Content="{uid:Strings Uid=Archive}"
                                         IsChecked="True"
                                         Tag=".zip"
                                         Unchecked="TypeCheckBox_Unchecked" />
                                 </StackPanel>
 
                                 <!-- 标签 -->
-                                <TextBlock FontWeight="SemiBold" Text="标签" />
+                                <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=Tags}" />
                                 <toolkit:TokenizingTextBox
                                     x:Name="TagTokenizingTextBox"
-                                    PlaceholderText="输入或选择标签"
+                                    PlaceholderText="{uid:Strings Uid=InputOrSelectTag}"
                                     TokenDelimiter="+"
                                     ItemsSource="{x:Bind FilterVm.RequiredTags, Mode=OneWay}"
                                     SuggestedItemsSource="{x:Bind AvailableTagsForUI, Mode=OneWay}"
@@ -203,13 +203,13 @@
                                     <Button
                                         HorizontalAlignment="Stretch"
                                         Click="ApplyFilter_Click"
-                                        Content="应用"
+                                        Content="{uid:Strings Uid=Apply}"
                                         Style="{StaticResource AccentButtonStyle}" />
                                     <Button
                                         Grid.Column="1"
                                         HorizontalAlignment="Stretch"
                                         Click="ClearFilter_Click"
-                                        Content="清除" />
+                                        Content="{uid:Strings Uid=Clear}" />
                                 </Grid>
                             </StackPanel>
                         </ScrollViewer>

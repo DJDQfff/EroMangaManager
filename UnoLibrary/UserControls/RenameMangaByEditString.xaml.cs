@@ -43,14 +43,14 @@ public sealed partial class RenameMangaByEditString : UserControl
     {
         if (string.IsNullOrWhiteSpace(NewDisplayName))
         {
-            hinttextblock.Text = StringsExtension.ResourceLoader.GetString("DontUseEmptyString");
+            hinttextblock.Text = StringsExtension.ResourceLoader.GetString(nameof(StringsEnum.DontUseEmptyString));
             IsNewnameOK = false;
             RenameButton.IsEnabled = false;
             WrongInput?.Invoke();
         }
         else if (NewDisplayName.Any(c => Path.GetInvalidFileNameChars().Contains(c)))
         {
-            hinttextblock.Text = StringsExtension.ResourceLoader.GetString("ContainInvalaidChar");
+            hinttextblock.Text = StringsExtension.ResourceLoader.GetString(nameof(StringsEnum.ContainInvalaidChar));
             IsNewnameOK = false;
             RenameButton.IsEnabled = false;
             WrongInput?.Invoke();

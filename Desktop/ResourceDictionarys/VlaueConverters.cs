@@ -8,7 +8,8 @@ internal partial class LocalizationWordsConverter : IValueConverter
     {
         return value switch
         {
-            "InternalReadPage" or "OSRelated" => StringsExtension.ResourceLoader.GetString(
+            nameof(StringsEnum.InternalReadPage) or nameof(StringsEnum.OSRelated) =>
+                StringsExtension.ResourceLoader.GetString(
                 value as string
             ),
             string => value as string,
@@ -50,7 +51,8 @@ internal partial class OpenwayConverter2 : IValueConverter
     {
         return value switch
         {
-            "InternalReadPage" or "OSRelated" => StringsExtension.ResourceLoader.GetString(
+            nameof(StringsEnum.InternalReadPage) or nameof(StringsEnum.OSRelated) =>
+                StringsExtension.ResourceLoader.GetString(
                 value as string
             ),
             string str => Path.GetFileNameWithoutExtension(str),

@@ -24,7 +24,9 @@ public sealed partial class ServerPage : Page
         {
             btnStart.IsEnabled = false;
             progressRing.Visibility = Visibility.Visible;
-            txtStatus.Text = "启动中...";
+            txtStatus.Text = StringsExtension.ResourceLoader.GetString(
+                nameof(StringsEnum.ServerStarting)
+            );
             statusDot.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 180, 0));
 
             try
@@ -89,15 +91,21 @@ public sealed partial class ServerPage : Page
                 ServerViewmodel.ValidatePort(12965);
               
                 txtFullAddress.Text = ServerViewmodel.FullAddress;
-                txtStatus.Text = "运行中";
+                txtStatus.Text = StringsExtension.ResourceLoader.GetString(
+                    nameof(StringsEnum.ServerRunning)
+                );
                 statusDot.Background = new SolidColorBrush(
                     Windows.UI.Color.FromArgb(255, 0, 200, 0)
                 );
-                btnStart.Content = "服务已启动";
+                btnStart.Content = StringsExtension.ResourceLoader.GetString(
+                    nameof(StringsEnum.ServerStarted)
+                );
             }
             catch (Exception ex)
             {
-                txtStatus.Text = "启动失败";
+                txtStatus.Text = StringsExtension.ResourceLoader.GetString(
+                    nameof(StringsEnum.ServerStartFailed)
+                );
                 statusDot.Background = new SolidColorBrush(
                     Windows.UI.Color.FromArgb(255, 255, 68, 68)
                 );
@@ -105,9 +113,13 @@ public sealed partial class ServerPage : Page
 
                 _ = new ContentDialog
                 {
-                    Title = "启动失败",
+                    Title = StringsExtension.ResourceLoader.GetString(
+                        nameof(StringsEnum.ServerStartFailed)
+                    ),
                     Content = ex.Message,
-                    CloseButtonText = "确定",
+                    CloseButtonText = StringsExtension.ResourceLoader.GetString(
+                        nameof(StringsEnum.Confirm)
+                    ),
                 }.ShowAsync();
             }
             finally

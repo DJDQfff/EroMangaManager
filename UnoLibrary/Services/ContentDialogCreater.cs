@@ -27,12 +27,12 @@ public partial class ContentDialogCreater(
             try
             {
                 await Task.Run(() => exporter.Export_PDFSharp(mangaBook, storageFile.Path));
-                var done = StringsExtension.ResourceLoader.GetString("ExportDone");
+                var done = StringsExtension.ResourceLoader.GetString(nameof(StringsEnum.ExportDone));
                 if (done != null) notifier.NotifyWorkDone(done);
             }
             catch
             {
-                var failed = StringsExtension.ResourceLoader.GetString("ExportFailed");
+                var failed = StringsExtension.ResourceLoader.GetString(nameof(StringsEnum.ExportFailed));
                 if (failed != null) notifier.NotifyFailure(failed);
             }
     }
@@ -44,13 +44,13 @@ public partial class ContentDialogCreater(
     ///// <returns></returns>
     //public async Task<bool> ConfirmDeleteSourceFileDialog(Manga eroManga)
     //{
-    //    var whetherShow = setting.AppConfig.General.WhetherShowDialogBeforeDelete;
+    //    var skipConfirm = setting.AppConfig.General.SkipDeleteConfirm;
 
     //    var temp2 = setting.AppConfig.General.StorageFileDeleteOption;
 
     //    var deletemode = temp2 ? StorageDeleteOption.PermanentDelete : StorageDeleteOption.Default;
 
-    //    if (!whetherShow)
+    //    if (!skipConfirm)
     //    {
     //        ConfirmDeleteMangaFile confirm = new(eroManga) { XamlRoot = window.Content!.XamlRoot };
     //        var result = await confirm.ShowAsync();
@@ -78,9 +78,9 @@ public partial class ContentDialogCreater(
     /// <returns></returns>
     public async Task<bool> ConfirmDeleteSourceFileDialog(Manga eroManga)
     {
-        var whetherShow = setting.AppConfig.General.WhetherShowDialogBeforeDelete;
+        var skipConfirm = setting.AppConfig.General.SkipDeleteConfirm;
 
-        if (!whetherShow)
+        if (!skipConfirm)
         {
             ConfirmDeleteMangaFile confirm = new(eroManga) { XamlRoot = window.Content!.XamlRoot };
             var result = await confirm.ShowAsync();

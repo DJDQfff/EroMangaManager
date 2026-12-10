@@ -19,7 +19,7 @@
             Grid.Row="1"
             Orientation="Vertical"
             RelativePanel.AlignBottomWithPanel="True">
-            <HyperlinkButton Content="浏览器查看商店" NavigateUri="https://www.microsoft.com/store/apps/9N7C8ZDQ1TJ8" />
+            <HyperlinkButton Content="{uid:Strings Uid=ViewStoreInBrowser}" NavigateUri="https://www.microsoft.com/store/apps/9N7C8ZDQ1TJ8" />
 
             <HyperlinkButton Content="{uid:Strings Uid=OpenInMicrosoftStore}"
                              Click="OpenStore_Click" />

@@ -70,7 +70,7 @@ public partial class MangaOperationViewModel(
         }
         catch (Exception)
         {
-            notifier.Notify($"{manga.Name}\r{StringsExtension.ResourceLoader.GetString("OpenFailed")}");
+            notifier.Notify($"{manga.Name}\r{StringsExtension.ResourceLoader.GetString(nameof(StringsEnum.OpenFailed))}");
             return;
         }
 

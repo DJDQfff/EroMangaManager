@@ -36,17 +36,17 @@
                 </ComboBox>
             </setting:SettingsCard>
 
-            <setting:SettingsCard Header="{uid:Strings Uid=WhetherShowDialogBeforeDelete}">
+            <setting:SettingsCard Header="{uid:Strings Uid=SkipDeleteConfirm}">
                 <ToggleSwitch
                     x:Name="DeleteConfirmSetting"
-                    IsOn="{x:Bind ViewModel.AppConfig.General.WhetherShowDialogBeforeDelete, Mode=TwoWay}"
+                    IsOn="{x:Bind ViewModel.AppConfig.General.SkipDeleteConfirm, Mode=TwoWay}"
                     OffContent="{uid:Strings Uid=No}"
                     OnContent="{uid:Strings Uid=Yes}" />
             </setting:SettingsCard>
 
             <setting:SettingsCard
                 Header="{uid:Strings Uid=DeleteMode}"
-                Description="{uid:Strings Uid=DeletieModeDisabled}">
+                Description="{uid:Strings Uid=DeleteModeDisabled}">
                 <ToggleSwitch
                     IsEnabled="False"
                     IsOn="{x:Bind ViewModel.AppConfig.General.StorageDeleteOption, Mode=TwoWay}"
