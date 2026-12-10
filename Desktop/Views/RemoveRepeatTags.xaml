@@ -54,6 +54,8 @@
                                 Grid.Column="1"
                                 DataContext="{x:Bind}"
                                 FontSize="16"
+                                KeyDown="NewnameBox_KeyDown"
+                                LostFocus="NewnameBox_LostFocus"
                                 Text="{Binding ElementName=order, Path=NewName, Mode=OneWay}"
                                 TextChanged="NewnameBox_TextChanged"
                                 TextWrapping="Wrap" />

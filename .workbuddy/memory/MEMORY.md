@@ -16,7 +16,12 @@
 - XAML 资源 key 统一 PascalCase（两个 `ValueConverters.xaml` 都是），调用处大小写必须一致，否则 StaticResource 静默找不到。
 - `ms-appx:///` 相对「正在运行的宿主头」解析；Uno 的 svg 必须放 `Assets/Svg/`（Resizetizer 只处理该目录），文件名全小写。
 - WinApp（WinUI3 旧工程）已于 2026-12-08 删除，内容全在 Desktop + UnoLibrary；只剩 Desktop、Client 两个头。
-- 已知 Uno bug（discussion #26649）：csproj 里只要有 `<AppxManifest Include>` 项，`net10.0-desktop` 头就报 MSB4006
-  循环依赖（UnoGeneratePackageAppxManifest ↔ UnoResizetizeCollectItems）。所以 Desktop 暂不声明 AppxManifest，
+- 已知 Uno bug（discussion #26649 / uno.resizetizer#338，2026-12-10 复核：仍 Open、未修复）：csproj 里只要有
+  `<AppxManifest Include>` 项，`net10.0-desktop` 头就报 MSB4006 循环依赖
+  （UnoGeneratePackageAppxManifest ↔ UnoResizetizeCollectItems）。所以 Desktop 暂不声明 AppxManifest，
   `Package.Debug.appxmanifest` 不参与打包。绕过：给该 ItemGroup 加
   `Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'windows'"`。已建每周一 09:00 的自动化跟踪上游修复。
+  - 根因（Uno.Resizetizer.targets，2.0.1/2.1.0-dev.5 同）：`<UnoGeneratePackageAppxManifestBeforeTargets>` 里塞了
+    `$(UnoGeneratePackageAppxManifestDependsOnTargets)`，而 Skia 组刚把 `UnoResizetizeCollectItems` 加进这个
+    DependsOn 列表 → 目标既 DependsOn 又 BeforeTargets 同一目标 = 环。有 AppxManifest 项时该 target 条件为真才报。
+  - 复现实验可加 `-p:UnoResizetizerVersion=2.1.0-dev.5` 强制换版本，不必改 csproj。

@@ -47,7 +47,8 @@ public class MangaIO_WinAppSDK(CoverHelper coverHelper) : MangaIO
 
     /// <summary>
     /// 移动、重命名漫画。
-    /// 文件夹：同盘且目标不存在时用 Directory.Move（快）；否则逐文件搬（跨卷安全）。
+    /// 文件夹：同盘用 Directory.Move（快）；跨盘逐文件搬（跨卷安全）。
+    /// 目标已存在一律拒绝，不做合并。
     /// </summary>
     /// <param name="manga"></param>
     /// <param name="targetfolder">目标文件夹</param>
@@ -58,24 +59,23 @@ public class MangaIO_WinAppSDK(CoverHelper coverHelper) : MangaIO
         targetfolder ??= manga.FolderPath;
         newname ??= manga.FileDisplayName;
 
-        var newpath = Path.Combine(targetfolder, newname + manga.Extension);
+        var newpath = BuildTargetPath(targetfolder, newname, manga.Extension);
 
-        if (
-            string.Equals(
-                Path.GetFullPath(manga.FilePath).TrimEnd(Path.DirectorySeparatorChar),
-                Path.GetFullPath(newpath).TrimEnd(Path.DirectorySeparatorChar),
-                StringComparison.OrdinalIgnoreCase
-            )
-        )
+        if (IsSamePath(manga.FilePath, newpath))
+        {
+            // 只有大小写不同时，直接 Move 会被系统当成原地不动，得借临时名两步走
+            if (!IsSamePathExact(manga.FilePath, newpath)) RenameOnlyCase(manga, newpath);
             return newpath;
+        }
+
+        // 关键：绝不「合并进已有目录」。名字被占用就该失败，让用户自己决定怎么处理
+        EnsureTargetAvailable(newpath);
 
         Directory.CreateDirectory(targetfolder);
 
         if (manga is ArchiveManga)
         {
-            if (File.Exists(newpath))
-                throw new IOException($"目标已存在：{newpath}");
-            File.Move(manga.FilePath, newpath);
+            MovePath(manga, manga.FilePath, newpath);
             return newpath;
         }
 
@@ -89,68 +89,55 @@ public class MangaIO_WinAppSDK(CoverHelper coverHelper) : MangaIO
         if (IsSubPath(sourceRoot, targetRoot) || IsSubPath(targetRoot, sourceRoot))
             throw new IOException("源路径与目标路径重叠");
 
-        bool sameVolume = IsSameVolume(sourceRoot, targetRoot);
-        bool targetExists = Directory.Exists(targetRoot);
-
-        if (sameVolume && !targetExists)
+        if (IsSameVolume(sourceRoot, targetRoot))
         {
-            // 同盘 + 目标不存在 → 原子挪动
+            // 同盘 → 原子挪动
             Directory.Move(sourceRoot, targetRoot);
         }
         else
         {
-            // 跨盘，或目标已存在需合并 → 预检（只查文件冲突）+ 逐文件搬
-            EnsureNoConflict(sourceRoot, targetRoot);
+            // 跨盘 → 逐文件搬到新建的空目录，搬完再删源目录
             Directory.CreateDirectory(targetRoot);
-            MoveDirectoryByFiles(sourceRoot, targetRoot);
+            try
+            {
+                MoveDirectoryByFiles(sourceRoot, targetRoot);
+            }
+            catch
+            {
+                // 中途失败要清掉残缺目标目录，否则重试会直接撞上「目标已存在」
+                try
+                {
+                    DeleteFolderFromPath(targetRoot);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"清理残缺目标目录失败 {targetRoot}：{ex.Message}");
+                }
 
-            //Directory.Delete(sourceRoot, recursive: true);
-            StorageFolder
-                .GetFolderFromPathAsync(sourceRoot)
-                .AsTask()
-                .GetAwaiter()
-                .GetResult()
-                .DeleteAsync(StorageDeleteOption.Default)
-                .AsTask()
-                .GetAwaiter()
-                .GetResult();
+                throw;
+            }
+
+            DeleteFolderFromPath(sourceRoot);
         }
 
         return newpath;
     }
 
     /// <summary>
-    /// 递归预检：源目录下每个子目录、每个文件，只要在目标下已存在，就抛异常。
-    /// 保证任意冲突都不会导致「半移动」。
+    /// 用 StorageFolder 删除目录。Desktop 运行在受限制的权限下，
+    /// Win32 的 Directory.Delete 有时会被挡下，这里沿用托管 API 的那条路。
     /// </summary>
-    /// <summary>
-    /// 递归预检：源目录下每个文件，只要目标位置已存在同名文件（或同名目录）就抛异常。
-    /// 目录已存在不算冲突（允许递归合并）。
-    /// </summary>
-    private static void EnsureNoConflict(string sourceRoot, string targetRoot)
+    private static void DeleteFolderFromPath(string path)
     {
-        // 文件：目标已有同名文件 / 同名目录 → 冲突
-        foreach (var file in Directory.GetFiles(sourceRoot, "*", SearchOption.AllDirectories))
-        {
-            var relative = Path.GetRelativePath(sourceRoot, file);
-            var dest = Path.Combine(targetRoot, relative);
-
-            if (File.Exists(dest))
-                throw new IOException($"目标已存在同名文件：{dest}");
-            if (Directory.Exists(dest))
-                throw new IOException($"目标已存在同名目录，与文件冲突：{dest}");
-        }
-
-        // 目录：目标已有同名文件（占了目录的位置）→ 冲突；同名目录放行
-        foreach (var dir in Directory.GetDirectories(sourceRoot, "*", SearchOption.AllDirectories))
-        {
-            var relative = Path.GetRelativePath(sourceRoot, dir);
-            var dest = Path.Combine(targetRoot, relative);
-
-            if (File.Exists(dest))
-                throw new IOException($"目标已存在同名文件，与目录冲突：{dest}");
-            // Directory.Exists(dest) → 允许合并，不报错
-        }
+        StorageFolder
+            .GetFolderFromPathAsync(path)
+            .AsTask()
+            .GetAwaiter()
+            .GetResult()
+            .DeleteAsync(StorageDeleteOption.Default)
+            .AsTask()
+            .GetAwaiter()
+            .GetResult();
     }
 
     /// <summary>递归把 source 内的子目录和文件搬到已存在的 dest 下。跨卷安全。</summary>

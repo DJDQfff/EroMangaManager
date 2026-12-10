@@ -293,31 +293,108 @@ public class MangaIO
     /// <summary>
     /// 移动、重命名漫画。
     /// </summary>
+    /// <remarks>
+    /// 语义是「占住一个空名字」：目标已存在一律抛 <see cref="MangaNameConflictException"/>，绝不合并。
+    /// 两个本子的内容混在一起，比操作失败糟糕得多。
+    /// </remarks>
     /// <param name="manga"></param>
     /// <param name="targetfolder">目标文件夹</param>
     /// <param name="newname">新名字</param>
+    /// <returns>新路径</returns>
     public virtual string MoveManga(Manga manga, string? targetfolder, string? newname)
     {
         targetfolder ??= manga.FolderPath; //这个路径并没有验证是否存在
-
         newname ??= manga.FileDisplayName;
-        var newpath = Path.Combine(targetfolder, newname + manga.Extension);
 
-        // TODO 可能重名
+        var newpath = BuildTargetPath(targetfolder, newname, manga.Extension);
+
+        if (IsSamePath(manga.FilePath, newpath))
+        {
+            // 只有大小写不同时，直接 Move 会被系统当成原地不动，得借临时名两步走
+            if (!IsSamePathExact(manga.FilePath, newpath)) RenameOnlyCase(manga, newpath);
+            return newpath;
+        }
+
+        EnsureTargetAvailable(newpath);
+        MovePath(manga, manga.FilePath, newpath);
+
+        return newpath;
+    }
+
+    /// <summary>
+    /// 拼出目标路径。后缀取自 <see cref="Manga.Extension"/>，文件夹为空字符串。
+    /// </summary>
+    protected static string BuildTargetPath(string targetfolder, string newname, string extension) =>
+        Path.Combine(targetfolder, newname + extension);
+
+    /// <summary>路径比较口径：Windows 不区分大小写，其他平台区分。</summary>
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    private static string Normalize(string path) =>
+        Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+    /// <summary>判断是否同一路径（按平台的大小写口径），用于识别「改名成自己」这种无意义操作。</summary>
+    protected static bool IsSamePath(string pathA, string pathB) =>
+        string.Equals(Normalize(pathA), Normalize(pathB), PathComparison);
+
+    /// <summary>判断是否连大小写都完全一致的同一路径。</summary>
+    protected static bool IsSamePathExact(string pathA, string pathB) =>
+        string.Equals(Normalize(pathA), Normalize(pathB), StringComparison.Ordinal);
+
+    /// <summary>
+    /// 目标已存在就抛 <see cref="MangaNameConflictException"/>。
+    /// 所有重命名/移动都必须先过这一关，否则会退化成「合并进别人的本子里」。
+    /// </summary>
+    protected static void EnsureTargetAvailable(string targetpath)
+    {
+        if (File.Exists(targetpath) || Directory.Exists(targetpath))
+            throw new MangaNameConflictException(targetpath);
+    }
+
+    /// <summary>按本子形态选择移动方式。</summary>
+    protected static void MovePath(Manga manga, string source, string target)
+    {
         switch (manga)
         {
             case FolderManga:
-                Directory.Move(manga.FilePath, newpath);
+                Directory.Move(source, target);
                 break;
 
             case ArchiveManga:
-                File.Move(manga.FilePath, newpath);
+                File.Move(source, target);
                 break;
-            //manga.FilePath = newpath;
-            // 由于manganame使用MVVM绑定到了UI，所以跨线程，不能直接操作
         }
+    }
 
-        return newpath;
+    /// <summary>
+    /// 只改大小写。先挪到同目录的随机临时名，再挪到目标名；第二步失败则尽力还原，
+    /// 避免在用户的库目录里留下一个 <c>~rmg_</c> 开头的临时条目。
+    /// </summary>
+    protected static void RenameOnlyCase(Manga manga, string newpath)
+    {
+        var source = manga.FilePath;
+        var dir = Path.GetDirectoryName(source) ?? manga.FolderPath;
+        var temp = Path.Combine(dir, "~rmg_" + Guid.NewGuid().ToString("N"));
+
+        MovePath(manga, source, temp);
+        try
+        {
+            MovePath(manga, temp, newpath);
+        }
+        catch
+        {
+            try
+            {
+                MovePath(manga, temp, source);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"大小写改名回滚失败，文件暂存于 {temp}：{ex.Message}");
+            }
+
+            throw;
+        }
     }
 
     /// <summary>
