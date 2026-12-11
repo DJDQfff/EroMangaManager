@@ -62,10 +62,13 @@ public class Group<TKey, TElement> : IGrouping<TKey, TElement>, IDisposable
     /// <returns></returns>
     public IEnumerator<TElement> GetEnumerator() => Collections.GetEnumerator();
 
-    IEnumerator IEnumerable.GetEnumerator()
-    {
-        throw new NotImplementedException();
-    }
+    /// <summary>
+    /// 非泛型迭代器：IGrouping 间接继承 <see cref="IEnumerable"/>，必须一并实现。
+    /// 不能 throw：控件/绑定层把集合当作非泛型 IEnumerable 枚举时（例如把它包成
+    /// IBindableIterable 之类的适配器），一旦抛异常就会让整组数据渲染失败，
+    /// 表现就是界面上"什么都没出现"。
+    /// </summary>
+    IEnumerator IEnumerable.GetEnumerator() => Collections.GetEnumerator();
 
     /// <summary>
     /// 清空资源
@@ -74,10 +77,5 @@ public class Group<TKey, TElement> : IGrouping<TKey, TElement>, IDisposable
     {
         Collections.Clear();
         GC.SuppressFinalize(this);
-    }
-
-    internal void Initial()
-    {
-        throw new NotImplementedException();
     }
 }
