@@ -78,10 +78,11 @@ public sealed partial class TagsManagePage : Page
                 DataContext = tagcategory,
                 Text = tagcategory.CategoryName,
             };
-            //TODO item.IsEnabled = viewmodel.DisplayedCategory != tagcategory;
+            //TODO 不记得啥目的，全部重写 item.IsEnabled = viewmodel.DisplayedCategory != tagcategory;
             item.Click += (s, args) =>
             {
-                if (s is not MenuFlyoutItem { DataContext: TagCategory category } flyoutitem) return;
+                if (s is not MenuFlyoutItem { DataContext: TagCategory category } flyoutitem)
+                    return;
 
                 if (Category_ListVIew.SelectedItem is TagCategory selectedCategory)
                 {
@@ -100,9 +101,9 @@ public sealed partial class TagsManagePage : Page
         if (sender is MenuFlyoutItem { DataContext: string str })
         {
             var a = new SearchParameter { Tags = [str] };
-            var page = App
-                .Services.GetRequiredService<MainPage>()
-                .NavigateToPage(StringsEnum.GlobalSearch) as GlobalSearchPage;
+            var page =
+                App.Services.GetRequiredService<MainPage>().NavigateToPage(StringsEnum.GlobalSearch)
+                as GlobalSearchPage;
             await page!.Search(a);
         }
     }
@@ -112,16 +113,14 @@ public sealed partial class TagsManagePage : Page
         if (sender is MenuFlyoutItem { DataContext: TagCategory tagcategory })
         {
             await ViewModel.DeleteCategory(tagcategory.CategoryName);
-            if (tagcategory == ViewModel.SelectedTagCategory) Tag_ListView.ItemsSource = null;
+            if (tagcategory == ViewModel.SelectedTagCategory)
+                Tag_ListView.ItemsSource = null;
         }
     }
 
     private async void RenameTagContentDialog(object sender, RoutedEventArgs e)
     {
-        var dialog = new RenameCategoryName
-        {
-            XamlRoot = App.RootWindow!.Content.XamlRoot,
-        };
+        var dialog = new RenameCategoryName { XamlRoot = App.RootWindow!.Content.XamlRoot };
         var result = await dialog.ShowAsync();
         if (result == ContentDialogResult.Primary)
             if (sender is MenuFlyoutItem { DataContext: TagCategory category } item)

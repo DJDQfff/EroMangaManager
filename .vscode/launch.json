@@ -36,6 +36,30 @@
       "justMyCode": false
     },
     {
+      "name": "Desktop (net10.0-desktop, Release)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-desktop-release",
+      "program": "${workspaceFolder}/Desktop/bin/Release/net10.0-desktop/Desktop.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/Desktop",
+      "console": "internalConsole",
+      "stopAtEntry": false,
+      "justMyCode": false
+    },
+    {
+      "name": "Client (net10.0-desktop, Release)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-client-desktop-release",
+      "program": "${workspaceFolder}/Client/bin/Release/net10.0-desktop/Client.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/Client",
+      "console": "internalConsole",
+      "stopAtEntry": false,
+      "justMyCode": false
+    },
+    {
       "name": "Client WebAssembly (Chrome)",
       "type": "chrome",
       "request": "launch",
@@ -84,11 +108,12 @@
       }
     },
     {
-      // 需要：Android 模拟器已启动 + Uno 扩展状态栏已选中 Client
-      "name": "Client Android (Uno Debugger)",
+      // 实机调试（绝大多数手机为 arm64）：先 adb devices 确认设备已连接，再 F5 前在运行面板选中本配置
+      // 若是 32 位旧设备，把下面 preLaunchTask 末尾的 android-arm64 改成 android-arm
+      "name": "Client Android 实机 (Uno Debugger)",
       "type": "Uno",
       "request": "launch",
-      "preLaunchTask": "Uno: net10.0-android | Debug | android-x64"
+      "preLaunchTask": "Uno: net10.0-android | Debug | android-arm64"
     }
   ]
 }

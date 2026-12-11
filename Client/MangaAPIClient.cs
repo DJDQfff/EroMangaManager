@@ -3,6 +3,12 @@ namespace Client;
 public class MangaAPIClient
 {
     private HttpClient client = null!;
+    /// <summary>
+    /// 专门用于下载本子的 client：不设短超时。
+    /// 文件夹形态的本子在服务端要现打包，文件多时首字节要等一会儿，
+    /// 用带 5 秒超时的 client 会在拿到响应前就被取消，表现成“点第一下没反应”。
+    /// </summary>
+    private HttpClient downloadClient = null!;
     public Uri BaseAddress => client.BaseAddress!;
     public ServerStorage ServerStorage;
 
@@ -17,10 +23,17 @@ public class MangaAPIClient
     {
         if (!baseUrl.EndsWith('/'))
             baseUrl += "/";
-        client = new HttpClient
+        var baseAddress = new Uri(baseUrl);
+
+        client?.Dispose();
+        client = new HttpClient { BaseAddress = baseAddress, Timeout = TimeSpan.FromSeconds(5) };
+
+        downloadClient?.Dispose();
+        downloadClient = new HttpClient
         {
-            BaseAddress = new Uri(baseUrl),
-            Timeout = TimeSpan.FromSeconds(5),
+            BaseAddress = baseAddress,
+            // 下载时长由调用方用 CancellationToken 控制
+            Timeout = Timeout.InfiniteTimeSpan,
         };
     }
 
@@ -57,9 +70,19 @@ public class MangaAPIClient
         return client.GetByteArrayAsync($"/covers/base64/{mangaGuid}");
     }
 
-    public Task<Stream> GetMangaStreamAsync(string mangaGuid)
+    /// <summary>
+    /// 下载本子（文件夹形态的由服务端现打包成 zip）。
+    /// 用 ResponseHeadersRead：拿到响应头就返回，不把整个包缓冲进内存。
+    /// </summary>
+    public async Task<Stream> GetMangaStreamAsync(string mangaGuid, CancellationToken ct = default)
     {
-        return client.GetStreamAsync($"/downloads/{mangaGuid}");
+        var response = await downloadClient.SendAsync(
+            new HttpRequestMessage(HttpMethod.Get, $"/downloads/{mangaGuid}"),
+            HttpCompletionOption.ResponseHeadersRead,
+            ct
+        );
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStreamAsync(ct);
     }
 
     public Task<HttpResponseMessage> DeleteAsync(string mangaGuid)

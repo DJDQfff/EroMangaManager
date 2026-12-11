@@ -35,6 +35,38 @@
       "group": "build"
     },
     {
+      "label": "build-desktop-release",
+      "detail": "构建 Desktop（net10.0-desktop, Release）",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/Desktop/Desktop.csproj",
+        "/property:GenerateFullPaths=true",
+        "/property:TargetFramework=net10.0-desktop",
+        "/property:Configuration=Release",
+        "/consoleloggerparameters:NoSummary"
+      ],
+      "problemMatcher": "$msCompile",
+      "group": "build"
+    },
+    {
+      "label": "build-client-desktop-release",
+      "detail": "构建 Client（net10.0-desktop, Release）",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/Client/Client.csproj",
+        "/property:GenerateFullPaths=true",
+        "/property:TargetFramework=net10.0-desktop",
+        "/property:Configuration=Release",
+        "/consoleloggerparameters:NoSummary"
+      ],
+      "problemMatcher": "$msCompile",
+      "group": "build"
+    },
+    {
       "label": "build-client-wasm",
       "detail": "构建 Client（net10.0-browserwasm）",
       "type": "process",

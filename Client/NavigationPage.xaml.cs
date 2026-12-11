@@ -18,17 +18,35 @@ public sealed partial class NavigationPage : Page
         await ViewModel.SelectFirst();
     }
 
+    /// <summary>是否有下载正在进行：下载期间忽略重复点击，避免同一个本子被下载两遍</summary>
+    private bool _isOpeningManga;
+
     private async void Gridview_ItemClick(object _, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is Manga manga)
-        {
-            var container = MangaListView.ContainerFromItem(manga) as ListViewItem;
-            //var grid = container?.FindFirstDescendant<Grid>();
-            var progressbar = container?.FindName("progressbar") as ProgressBar;
-            progressbar?.Visibility = Visibility.Visible;
-            await ViewModel.OpenAsync(manga);
+        if (e.ClickedItem is not Manga manga || _isOpeningManga)
+            return;
 
-            progressbar?.Visibility = Visibility.Collapsed;
+        _isOpeningManga = true;
+        var container = MangaListView.ContainerFromItem(manga) as ListViewItem;
+        //var grid = container?.FindFirstDescendant<Grid>();
+        var progressbar = container?.FindName("progressbar") as ProgressBar;
+        if (progressbar is not null)
+            progressbar.Visibility = Visibility.Visible;
+
+        try
+        {
+            await ViewModel.OpenAsync(manga);
+        }
+        catch (Exception ex)
+        {
+            // 以前这里异常被 async void 吞掉，界面看上去就是“点了没反应”
+            ShowErrorDebug.ShowErrorContentDialog($"打开「{manga.Name}」失败：{ex.Message}");
+        }
+        finally
+        {
+            if (progressbar is not null)
+                progressbar.Visibility = Visibility.Collapsed;
+            _isOpeningManga = false;
         }
 
         //TODO 下面可以显示下载进度，但安卓端有问题，暂时先直接下载后打开

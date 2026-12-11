@@ -143,15 +143,15 @@
                     </ListView.ItemTemplate>
                 </ListView>
             </RefreshContainer>
-            <!--  2. 全局 ProgressBar (浮在顶层)  -->
-            <!--  绑定到 ViewModel 的 IsLoading 属性  -->
+            <!--  2. 全局 ProgressBar (浮在顶层，已停用)  -->
+            <!--  x:Load=False：不实例化，点击 manga 时改用条目内的 progressbar  -->
             <ProgressBar
                 x:Name="GlobalProgressBar"
                 Height="4"
                 VerticalAlignment="Top"
-                x:Load="False"
                 IsIndeterminate="True"
-                Visibility="Collapsed" />
+                Visibility="Collapsed"
+                x:Load="False" />
         </Grid>
     </Grid>
 </Page>

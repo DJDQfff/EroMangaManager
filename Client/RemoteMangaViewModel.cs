@@ -95,16 +95,20 @@ public partial class RemoteMangaViewModel(MangaAPIClient _client) : ObservableOb
     public async Task OpenAsync(Manga manga)
     {
 #if ANDROID
+            // 大包可能下载很久，用一个宽松的总超时兜底，避免服务端掉线后界面永久挂住
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(30));
+
             // 直接下载到文件
             var storagefile = await ApplicationData.Current.TemporaryFolder.CreateFileAsync(
                 $"{manga.Name}.zip",
                 Windows.Storage.CreationCollisionOption.ReplaceExisting
             );
             using var stream = await storagefile.OpenStreamForWriteAsync();
-            using var file = await _client.GetMangaStreamAsync(manga.Guid);
+            using var file = await _client.GetMangaStreamAsync(manga.Guid, cts.Token);
             // 【关键优化】使用 8KB 的缓冲区进行流式拷贝，避免将整个大文件加载到内存中
             // 这样无论文件是 10MB 还是 1GB，内存占用始终保持在极低水平
-            await file.CopyToAsync(stream,8192);
+            await file.CopyToAsync(stream, 8192, cts.Token);
+            await stream.FlushAsync(cts.Token);
             AndroidOperation.Open(storagefile.Path);
 #endif
     }

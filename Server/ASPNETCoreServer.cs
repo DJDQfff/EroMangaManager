@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.IO.Compression;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -6,7 +7,6 @@ using Core.DTOs;
 using Core.Models;
 using Core.Services;
 using Core.ViewModels;
-using SharpCompress.Archives;
 
 namespace Server;
 
@@ -233,6 +233,66 @@ public class ASPNETCoreServer(
         _serverTask = app.RunAsync();
     }
 
+    /// <summary>
+    /// 把文件夹形态的本子边读边打包成 zip，直接写进响应流。
+    /// </summary>
+    /// <remarks>
+    /// 不能再用 SharpCompress 的 AddAllFromDirectory + SaveTo：那套写法要先把目录里所有文件
+    /// 枚举、打开完才写出第一个字节。文件数多的本子首字节要等好几秒，客户端那边看起来就是
+    /// “点了没反应”（请求超时后连网速都不动），而且会同时占用上千个文件句柄。
+    /// 这里先 flush 响应头，再逐个文件异步写入，首字节立刻返回，内存/句柄占用也与文件数无关。
+    /// </remarks>
+    private static async Task<IResult> SendFolderAsZipAsync(FolderManga folder, HttpContext context)
+    {
+        if (!Directory.Exists(folder.FilePath))
+            return Results.NotFound();
+
+        // 只枚举路径（不打开文件），几千个文件也只是毫秒级；排序保证包内顺序稳定
+        var files = Directory
+            .EnumerateFiles(
+                folder.FilePath,
+                "*.*",
+                new EnumerationOptions { RecurseSubdirectories = true }
+            )
+            .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        //context.Response.ContentLength = folder.FileSize;
+        context.Response.ContentType = "application/zip";
+        context.Response.Headers["X-Estimated-Size"] = folder.FileSize.ToString();
+        // 先把响应头发出去：客户端立刻收到响应，不会因为等首字节而超时
+        await context.Response.StartAsync(context.RequestAborted);
+
+        var token = context.RequestAborted;
+        // CompressionLevel.NoCompression：图片本身已压缩，再压只是白耗 CPU
+        using (var zip = new ZipArchive(context.Response.Body, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var file in files)
+            {
+                token.ThrowIfCancellationRequested();
+
+                // 保留子目录结构，避免不同章节里的同名文件互相覆盖
+                var entryName = Path.GetRelativePath(folder.FilePath, file).Replace('\\', '/');
+                var entry = zip.CreateEntry(entryName, CompressionLevel.NoCompression);
+
+                await using var entryStream = entry.Open();
+                await using var fileStream = new FileStream(
+                    file,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read,
+                    81920,
+                    useAsync: true
+                );
+                await fileStream.CopyToAsync(entryStream, 81920, token);
+            }
+        }
+
+        // 结束响应
+        await context.Response.CompleteAsync();
+        return Results.Empty;
+    }
+
     private void MapHttpMethod(WebApplication app)
     {
         //中间件：记录日志
@@ -369,27 +429,7 @@ public class ASPNETCoreServer(
                 switch (manga)
                 {
                     case FolderManga folder:
-                        using (var archive = SharpCompress.Archives.Zip.ZipArchive.CreateArchive())
-                        {
-                            archive.AddAllFromDirectory(folder.FilePath);
-
-                            //context.Response.ContentLength = manga.FileSize;
-                            context.Response.Headers["X-Estimated-Size"] =
-                                folder.FileSize.ToString();
-                            //context.Response.Headers.Append("X-Estimated-Size", manga.FileSize.ToString());
-                            //context.Response.Headers.Append("Access-Control-Expose-Headers", "X-Estimated-Size");
-                            archive.SaveTo(
-                                context.Response.Body,
-                                new SharpCompress.Writers.Zip.ZipWriterOptions(
-                                    SharpCompress.Common.CompressionType.None
-                                )
-                            );
-                        }
-
-                        //context.Response.Body.Position = 0;
-                        // 结束响应
-                        await context.Response.CompleteAsync();
-                        return Results.Empty;
+                        return await SendFolderAsZipAsync(folder, context);
 
                     case ArchiveManga archiveManga:
                         return Results.File(archiveManga.FilePath);
