@@ -350,10 +350,11 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged
 
     private void UpdateHintVisibility()
     {
-        // 未选择文件夹：整页显示空状态覆盖层，CommandBar 与漫画列表一并隐藏
+        // 未选择文件夹：只隐藏漫画列表、显示空状态覆盖层。
+        // CommandBar（含切换文件夹的 ComboBox）必须保持可见，否则用户无法选择文件夹。
         bool noFolderSelected = FilterVm is null;
 
-        BookcaseCommandBar.Visibility = noFolderSelected ? Visibility.Collapsed : Visibility.Visible;
+        BookcaseCommandBar.Visibility = Visibility.Visible;
         Bookcase_GridView.Visibility = noFolderSelected ? Visibility.Collapsed : Visibility.Visible;
         Bookcase_EmptyOverlay.Visibility = noFolderSelected ? Visibility.Visible : Visibility.Collapsed;
 

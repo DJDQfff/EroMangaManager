@@ -1,4 +1,6 @@
-﻿using Core.Setting;
+﻿using System.Runtime.InteropServices;
+
+using Core.Setting;
 
 namespace Core.Services;
 
@@ -301,9 +303,9 @@ public class MangaIO
     /// <param name="targetfolder">目标文件夹</param>
     /// <param name="newname">新名字</param>
     /// <returns>新路径</returns>
-    public virtual string MoveManga(Manga manga, string? targetfolder, string? newname)
+    public string MoveManga(Manga manga, string? targetfolder, string? newname)
     {
-        targetfolder ??= manga.FolderPath; //这个路径并没有验证是否存在
+        targetfolder ??= manga.FolderPath;
         newname ??= manga.FileDisplayName;
 
         var newpath = BuildTargetPath(targetfolder, newname, manga.Extension);
@@ -315,8 +317,57 @@ public class MangaIO
             return newpath;
         }
 
+        // 关键：绝不「合并进已有目录」。名字被占用就该失败，让用户自己决定怎么处理
         EnsureTargetAvailable(newpath);
-        MovePath(manga, manga.FilePath, newpath);
+
+        Directory.CreateDirectory(targetfolder);
+
+        if (manga is ArchiveManga)
+        {
+            MovePath(manga, manga.FilePath, newpath);
+            return newpath;
+        }
+
+        var sourceRoot = manga.FilePath;
+        var targetRoot = newpath;
+
+        if (!Directory.Exists(sourceRoot))
+            throw new DirectoryNotFoundException($"源目录不存在：{sourceRoot}");
+
+        // 源与目标路径重叠 → 拒绝
+        if (IsSubPath(sourceRoot, targetRoot) || IsSubPath(targetRoot, sourceRoot))
+            throw new IOException("源路径与目标路径重叠");
+
+        if (IsSameVolume(sourceRoot, targetRoot))
+        {
+            // 同盘 → 原子挪动
+            Directory.Move(sourceRoot, targetRoot);
+        }
+        else
+        {
+            // 跨盘 → 先逐文件复制到新建的空目录，复制完再删源目录
+            Directory.CreateDirectory(targetRoot);
+            try
+            {
+                CopyDirectoryByFiles(sourceRoot, targetRoot);
+            }
+            catch
+            {
+                // 中途失败要清掉残缺目标目录，否则重试会直接撞上「目标已存在」
+                try
+                {
+                    DeleteFolderFromPath(targetRoot);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"清理残缺目标目录失败 {targetRoot}：{ex.Message}");
+                }
+
+                throw;
+            }
+
+            DeleteFolderFromPath(sourceRoot);
+        }
 
         return newpath;
     }
@@ -395,6 +446,91 @@ public class MangaIO
 
             throw;
         }
+    }
+
+    /// <summary>
+    /// 删除目录。默认永久删除；平台实现可重写（如 Windows 上进回收站更友好）。
+    /// 跨盘移动最后一步删源目录走这里，而不是直接 Directory.Delete。
+    /// </summary>
+    protected virtual void DeleteFolderFromPath(string path) =>
+        Directory.Delete(path, recursive: true);
+
+    /// <summary>
+    /// 递归把 source 内的子目录和文件复制到已存在的 dest 下。跨卷安全。
+    /// 这里只用 Copy 不用 Move：Move 跨卷时会隐式删除源文件，源目录统一交给 DeleteFolderFromPath 删除。
+    /// </summary>
+    private static void CopyDirectoryByFiles(string source, string dest)
+    {
+        foreach (var dir in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(dest, Path.GetRelativePath(source, dir)));
+
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(dest, Path.GetRelativePath(source, file)));
+    }
+
+    /// <summary>判断两个路径是否在同一文件系统（卷）上。</summary>
+    private static bool IsSameVolume(string pathA, string pathB)
+    {
+        var fullA = Path.GetFullPath(pathA);
+        var fullB = Path.GetFullPath(pathB);
+
+        // Windows：盘符根即卷，直接比较即可
+        if (OperatingSystem.IsWindows())
+        {
+            return string.Equals(
+                Path.GetPathRoot(fullA),
+                Path.GetPathRoot(fullB),
+                StringComparison.OrdinalIgnoreCase
+            );
+        }
+
+        // Unix（Linux / macOS）：不同挂载点共享根 "/"，必须用 stat 的 st_dev（设备号）区分
+        return GetDeviceId(fullA) == GetDeviceId(fullB);
+    }
+
+    /// <summary>取路径所在文件系统的设备号（st_dev）。</summary>
+    private static ulong GetDeviceId(string path)
+    {
+        // 目标路径可能尚未创建（移动/重命名场景），向上回溯到最近的已存在祖先
+        var existing = path;
+        while (!File.Exists(existing) && !Directory.Exists(existing))
+        {
+            var parent = Path.GetDirectoryName(existing);
+            if (string.IsNullOrEmpty(parent) || parent == existing)
+                return 0;
+            existing = parent;
+        }
+
+        var buf = Marshal.AllocHGlobal(512);
+        try
+        {
+            if (stat(existing, buf) != 0)
+                return 0;
+
+            // st_dev 是 struct stat 的第一个字段：Linux 上 8 字节，macOS 上 4 字节
+            return OperatingSystem.IsMacOS()
+                ? (ulong)Marshal.ReadInt32(buf)
+                : (ulong)Marshal.ReadInt64(buf);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buf);
+        }
+    }
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int stat(string path, IntPtr buf);
+
+    /// <summary>判断 child 是否位于 parent 之下（含相等不算）。</summary>
+    private static bool IsSubPath(string parent, string child)
+    {
+        var p =
+            Path.GetFullPath(parent).TrimEnd(Path.DirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        var c =
+            Path.GetFullPath(child).TrimEnd(Path.DirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        return c.StartsWith(p, PathComparison);
     }
 
     /// <summary>

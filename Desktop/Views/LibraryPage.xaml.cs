@@ -31,6 +31,23 @@ public sealed partial class LibraryPage : Page
         MainPage = mainpage;
     }
 
+    /// <summary>
+    /// MenuFlyout 弹出前把放置目标的 DataContext（MangasGroup）同步到各菜单项。
+    /// WinUI 3 里 MenuFlyout 继承 FlyoutBase（不是 FrameworkElement），它的子项不在主视觉树中，
+    /// 不会自动继承 DataContext，直接读 item.DataContext 会拿到 null，导致所有右键菜单失效。
+    /// </summary>
+    private void Flyout_Opening(object sender, object e)
+    {
+        if (sender is not MenuFlyout flyout)
+            return;
+
+        var group = flyout.Target is FrameworkElement { DataContext: MangasGroup g } ? g : null;
+
+        foreach (var item in flyout.Items)
+            if (item is FrameworkElement fe)
+                fe.DataContext = group;
+    }
+
     private async void RemoveFolderButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is MenuFlyoutItem { DataContext: MangasGroup group })
@@ -103,7 +120,7 @@ public sealed partial class LibraryPage : Page
         if (sender is Grid { DataContext: MangasGroup group })
         {
             var page =
-                App.Services.GetRequiredService<MainPage>().NavigateToPage(StringsEnum.GlobalSearch)
+                App.Services.GetRequiredService<MainPage>().NavigateToPage(StringsEnum.Bookcase)
                     as Bookcase;
             await page!.SwitchToGroup(group);
         }

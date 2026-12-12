@@ -17,7 +17,7 @@
                 <SymbolIconSource Symbol="Add" />
             </StandardUICommand.IconSource>
         </StandardUICommand>
-        <MenuFlyout x:Key="flyout">
+        <MenuFlyout x:Key="flyout" Opening="Flyout_Opening">
             <MenuFlyoutItem
                 x:Name="SetAsDefaultBookcaseFolder"
                 VerticalAlignment="Center"

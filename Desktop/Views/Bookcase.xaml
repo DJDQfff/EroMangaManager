@@ -247,10 +247,10 @@
             Style="{StaticResource HintTextBlockStyle}"
             Visibility="Collapsed" />
 
-        <!-- 空状态：未选择文件夹时覆盖整个页面（含 CommandBar） -->
+        <!-- 空状态：未选择文件夹时只覆盖漫画列表区域，保留顶部的 ComboBox 供用户选择文件夹 -->
         <Border
             x:Name="Bookcase_EmptyOverlay"
-            Grid.RowSpan="2"
+            Grid.Row="1"
             Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
             Visibility="Visible">
             <TextBlock
