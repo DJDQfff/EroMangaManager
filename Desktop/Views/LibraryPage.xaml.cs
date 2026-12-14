@@ -63,8 +63,7 @@ public sealed partial class LibraryPage : Page
     {
         if (sender is MenuFlyoutItem { DataContext: MangasGroup group })
         {
-            var page = MainPage.NavigateToPage(StringsEnum.Bookcase) as Bookcase;
-            await page!.SwitchToGroup(group);
+            await MainPage.NavigateToPage<Bookcase>(group);
         }
     }
 
@@ -119,10 +118,7 @@ public sealed partial class LibraryPage : Page
     {
         if (sender is Grid { DataContext: MangasGroup group })
         {
-            var page =
-                App.Services.GetRequiredService<MainPage>().NavigateToPage(StringsEnum.Bookcase)
-                    as Bookcase;
-            await page!.SwitchToGroup(group);
+            await App.Services.GetRequiredService<MainPage>().NavigateToPage<Bookcase>(group);
         }
     }
 

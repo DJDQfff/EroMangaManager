@@ -2,7 +2,7 @@
 
 namespace Desktop.Views;
 
-public sealed partial class Bookcase : Page, INotifyPropertyChanged
+public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNavigatedToCall
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -94,6 +94,13 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged
         SyncComboSelection(group);
 
         await CoverSetter.MultiLoadWork(FilterVm.DisplayMangas, true, true);
+    }
+
+    /// <summary>导航参数入口：传入 MangasGroup 时切换到对应书架。</summary>
+    public async Task OnNavigatedToAsync(object? parameter)
+    {
+        if (parameter is MangasGroup group)
+            await SwitchToGroup(group);
     }
 
     /// <summary>

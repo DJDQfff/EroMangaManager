@@ -1,6 +1,8 @@
+using Core.Interfaces;
+
 namespace Client;
 
-public sealed partial class NavigationPage : Page
+public sealed partial class NavigationPage : Page, IPageNavigatedToCall
 {
     public RemoteMangaViewModel ViewModel { get; }
 
@@ -11,7 +13,7 @@ public sealed partial class NavigationPage : Page
         ViewModel = remoteMangaViewModel;
     }
 
-    public async Task OnNavigatedTo()
+    public async Task OnNavigatedToAsync(object? _)
     {
         await ViewModel.GetGroups();
 

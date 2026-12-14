@@ -101,10 +101,7 @@ public sealed partial class TagsManagePage : Page
         if (sender is MenuFlyoutItem { DataContext: string str })
         {
             var a = new SearchParameter { Tags = [str] };
-            var page =
-                App.Services.GetRequiredService<MainPage>().NavigateToPage(StringsEnum.GlobalSearch)
-                as GlobalSearchPage;
-            await page!.Search(a);
+            await App.Services.GetRequiredService<MainPage>().NavigateToPage<GlobalSearchPage>(a);
         }
     }
 

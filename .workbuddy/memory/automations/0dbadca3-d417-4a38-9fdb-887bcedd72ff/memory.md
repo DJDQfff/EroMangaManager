@@ -17,3 +17,9 @@
 - GitHub：Windows#916 merged 2026-12-07T19:00Z 保持 merged；#908 / Tooling#325 仍 closed-not-merged；Tooling#332 merged。
 - 本地项目未改动：Directory.Packages.props L5-8 仍 8.2.251219；全项目无 Xaml.Behaviors 引用（Behaviors 4.x 阻塞项不存在）。
 - 关注点：8.3.261208 弃用 Surface Dial 后，CS0012 中 RadialControllerMenuKnownIcon 一支的来源已被移除，CoreDispatcher 仍依赖 Uno.dll。
+
+## 2026-12-13
+- 状态：**无变化，仍不支持 Uno 7**
+- 七个包 NuGet 最新版仍为 8.3.261208（Primitives 共 16 个版本，无新增）；复检 nuspec：仅 net8.0-windows / net9.0* 依赖组，Uno.WinUI 仍 5.5.87；lib 仍无 net10.0（仅 net7/net8/net9 系列）。
+- GitHub releases 最新仍 8.3.261208（2026-12-09T01:31Z）；#916 merged / #908 closed-not-merged / Tooling#332 merged / Tooling#325 closed-not-merged，均无变化。
+- 未修改任何项目文件。

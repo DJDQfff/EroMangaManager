@@ -28,18 +28,13 @@ public partial class MangaOperationViewModel(
         if (string.IsNullOrEmpty(text))
             return;
 
-        //await mainpage.NavigateToPage<GlobalSearchPage>().Search(text);
-        var globalSearchPage =
-            mainPage.NavigateToPage(StringsEnum.GlobalSearch) as GlobalSearchPage;
-        await globalSearchPage!.Search(text);
-        //MainPage.Current?.MainFrame.Navigate(typeof(GlobalSearchPage) , text);
+        await mainPage.NavigateToPage<GlobalSearchPage>(text);
     }
 
     [RelayCommand]
     public async Task NavigateSearchTags(string text)
     {
-        var page = mainPage.NavigateToPage(StringsEnum.GlobalSearch) as GlobalSearchPage;
-        await page!.Search(new string[] { text });
+        await mainPage.NavigateToPage<GlobalSearchPage>(new[] { text });
     }
 
     [RelayCommand]

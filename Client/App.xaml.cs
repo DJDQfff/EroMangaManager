@@ -78,8 +78,7 @@ public partial class App : Application
                 await EnsureServerConnectedAsync(root);
 
             // 连接成功后再让外壳导航到 NavigationPage
-            if (mainPage.NavigateToPage(StringsEnum.Bookcase) is NavigationPage navigationPage)
-                await navigationPage.OnNavigatedTo();
+            await mainPage.NavigateToPage<NavigationPage>();
         }
         catch (Exception ex)
         {

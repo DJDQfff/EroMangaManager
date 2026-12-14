@@ -1,6 +1,6 @@
 ﻿namespace Desktop.Views;
 
-public sealed partial class GlobalSearchPage : Page
+public sealed partial class GlobalSearchPage : Page, IPageNavigatedToCall
 {
     private SearchFilterViewModel SearchVm { get; }
     private ObservableCollectionVM ObservableCollectionVM { get; }
@@ -35,8 +35,9 @@ public sealed partial class GlobalSearchPage : Page
 
     /// <summary>
     /// 程序化设置搜索条件：只改 VM，控件靠 ItemsSource 绑定显示。
+    /// 由 MainPage.NavigateToPage&lt;GlobalSearchPage&gt;(parameter) 触发。
     /// </summary>
-    public async Task Search(object parameter)
+    public async Task OnNavigatedToAsync(object? parameter)
     {
         switch (parameter)
         {
