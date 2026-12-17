@@ -73,9 +73,11 @@ public partial class App : Application
             window.SetWindowIcon();
             window.Activate();
 
-            // Client 比 WinApp 多一步：Android 上先确认能连上服务端（连不上就弹强制连接框）
-            if (OperatingSystem.IsAndroid())
-                await EnsureServerConnectedAsync(root);
+            // Client 比 WinApp 多一步：先确认能连上服务端，连不上就弹强制连接框（ConnectDialog 没有关闭按钮，
+            // 连上之前无法退出，因此这里模态等待是安全的）。
+            // 所有平台都要检查：没保存过服务器地址时 BaseAddress 无效（历史上是 0.0.0.0），
+            // Desktop 直接导航会让 GetGroups 抛 HttpRequestException，启动即报错。
+            await EnsureServerConnectedAsync(root);
 
             // 连接成功后再让外壳导航到 NavigationPage
             await mainPage.NavigateToPage<NavigationPage>();

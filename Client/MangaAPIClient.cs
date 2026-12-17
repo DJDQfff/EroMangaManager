@@ -15,7 +15,11 @@ public class MangaAPIClient
     public MangaAPIClient(ServerStorage serverStorage)
     {
         ServerStorage = serverStorage;
-        var baseUrl = serverStorage.LoadLastServer() ?? "http://0.0.0.0:12965";
+        // 默认地址不能写 0.0.0.0：那是"监听所有网卡"的服务端监听地址，
+        // 客户端拿它当连接目标会被 .NET 直接拒绝，抛
+        // "IPv4 address 0.0.0.0 and IPv6 address :: are unspecified addresses that cannot be used as a target address"。
+        // 未配置过服务器时默认连本机 12965（本机跑 Server 即可直接连上，不弹连接框）。
+        var baseUrl = serverStorage.LoadLastServer() ?? "http://127.0.0.1:12965";
         UpdateHttpClient(baseUrl);
     }
 
