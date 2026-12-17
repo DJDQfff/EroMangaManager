@@ -1,5 +1,6 @@
 ﻿using System.Runtime.InteropServices;
 
+using Core.Algorithm;
 using Core.Setting;
 
 namespace Core.Services;
@@ -136,7 +137,8 @@ public class MangaIO
         List<Chapter> chapters = [];
         var files = Directory
             .EnumerateFiles(manga.FilePath)
-            .Where(x => SupportedType.ImageType.Contains(Path.GetExtension(x).ToLower()));
+            .Where(x => SupportedType.ImageType.Contains(Path.GetExtension(x).ToLower()))
+            .OrderBy(x => Path.GetFileName(x), NaturalStringComparer.Instance);
         if (files.Any())
         {
             var chapter = new Chapter(manga)
@@ -147,16 +149,19 @@ public class MangaIO
             chapters.Add(chapter);
         }
 
-        var interfolders = Directory.EnumerateDirectories(
-            manga.FilePath,
-            "*",
-            new EnumerationOptions { RecurseSubdirectories = true }
-        );
+        var interfolders = Directory
+            .EnumerateDirectories(
+                manga.FilePath,
+                "*",
+                new EnumerationOptions { RecurseSubdirectories = true }
+            )
+            .OrderBy(x => x, NaturalStringComparer.Instance);
         foreach (var folder in interfolders)
         {
             var folders = Directory
                 .EnumerateFiles(folder)
-                .Where(x => SupportedType.ImageType.Contains(Path.GetExtension(x).ToLower()));
+                .Where(x => SupportedType.ImageType.Contains(Path.GetExtension(x).ToLower()))
+                .OrderBy(x => Path.GetFileName(x), NaturalStringComparer.Instance);
 
             if (folders.Any())
             {
@@ -188,12 +193,14 @@ public class MangaIO
                     )
                 )
                 .Select(x => x.Key!)
+                .OrderBy(x => x, NaturalStringComparer.Instance)
                 .ToList();
 
             var folderentries = archive
                 .Entries.Where(x => x.IsDirectory)
                 .Select(x => x.Key!)
                 .OrderByDescending(x => x!.Length)
+                .ThenBy(x => x, NaturalStringComparer.Instance)
                 .ToList();
 
             foreach (var folder in folderentries)

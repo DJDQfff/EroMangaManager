@@ -1,5 +1,7 @@
 namespace Core.Models;
 
+using Core.Algorithm;
+
 /// <summary>
 /// 根据 Chapter 的数据，动态生成图片流
 /// 用于配合 <see cref="Chapter.Chapterimagekey"/> 使用，以前是在一起的，为序列化拆开。
@@ -14,11 +16,14 @@ public class MangaStreamProvider
         if (chapter?.Manga == null || chapter.Chapterimagekey == null)
             yield break;
 
+        // 导出时把 key 中的数字左侧补零对齐后再排序，避免依赖原始添加顺序
+        var keys = ExportKeyAligner.AlignAndSort(chapter.Chapterimagekey);
+
         // 文件夹：每个 key 就是一个图片文件的路径，直接开文件流
         // （Manga 是 closed 类型，不是文件夹就只能是压缩包，所以这里不用再判断一次）
         if (chapter.Manga is not ArchiveManga manga)
         {
-            foreach (var str in chapter.Chapterimagekey)
+            foreach (var str in keys)
                 // FileStream 支持 Seek，PdfSharp 可以直接处理
                 yield return new FileStream(str, FileMode.Open, FileAccess.Read);
             yield break;
@@ -30,7 +35,7 @@ public class MangaStreamProvider
 
         try
         {
-            foreach (var str in chapter.Chapterimagekey)
+            foreach (var str in keys)
             {
                 var entry = archive.Entries.SingleOrDefault(x => x.Key == str);
 

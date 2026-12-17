@@ -195,6 +195,74 @@ jobs:
           name: msixbundle
           path: publish/*.msixbundle
 
+  build-desktop:
+    name: 构建 Desktop 二进制 (${{ matrix.os_label }}-${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      # 一个架构挂了不要顺带把其他架构取消掉
+      fail-fast: false
+      matrix:
+        include:
+          - { os_label: win,   arch: x64,   rid: win-x64,   runner: windows-latest }
+          - { os_label: win,   arch: arm64, rid: win-arm64, runner: windows-11-arm }
+          - { os_label: linux, arch: x64,   rid: linux-x64, runner: ubuntu-latest }
+          - { os_label: linux, arch: arm64, rid: linux-arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 发布 net10.0-desktop（${{ matrix.rid }}）
+        # 用原生架构的 runner + -p:UnoDesktopOnly=true 收窄 UnoLibrary 多目标：
+        # 传 -r 时如果还评估 android/browserwasm，会因 Mono 运行时包缺失 NU1102。
+        run: >
+          dotnet publish Desktop/Desktop.csproj
+          -c Release
+          -f net10.0-desktop
+          -r ${{ matrix.rid }}
+          --self-contained true
+          -p:UnoDesktopOnly=true
+          -o ./publish/${{ matrix.rid }}
+
+      - name: 打包 tar.gz（${{ matrix.rid }}，Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ref = "${{ github.ref_name }}"
+          if ($ref -match '^v(.+)$') {
+              $name = "EroMangaManager-Desktop-$($matches[1])-${{ matrix.rid }}.tar.gz"
+          } else {
+              $name = "EroMangaManager-Desktop-${{ matrix.rid }}.tar.gz"
+          }
+          tar -czf "publish/$name" -C "publish/${{ matrix.rid }}" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "✅ 打包完成: $name"
+
+      - name: 打包 tar.gz（${{ matrix.rid }}，Linux）
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          REF="${{ github.ref_name }}"
+          if [[ "$REF" =~ ^v(.+)$ ]]; then
+              NAME="EroMangaManager-Desktop-${BASH_REMATCH[1]}-${{ matrix.rid }}.tar.gz"
+          else
+              NAME="EroMangaManager-Desktop-${{ matrix.rid }}.tar.gz"
+          fi
+          tar -czf "publish/${NAME}" -C "publish/${{ matrix.rid }}" .
+          echo "✅ 打包完成: ${NAME}"
+
+      - name: 上传 tar.gz
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-tar-${{ matrix.rid }}
+          path: ./publish/*.tar.gz
+
   build-android:
     runs-on: windows-latest
     strategy:
@@ -288,7 +356,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   release:
-    needs: [build-android, build-msixbundle]
+    needs: [build-android, build-msixbundle, build-desktop]
     # softprops/action-gh-release 必须有 tag 才能建 Release（分支上跑会报
     # 「⚠️ GitHub Releases requires a tag」并把整个 run 判红）。
     # 分支 dispatch 只做构建 + 出 artifact，不建 Release。
@@ -309,6 +377,7 @@ jobs:
             msix-x86/*.msix
             msix-ARM64/*.msix
             msixbundle/*.msixbundle
+            desktop-tar-*/*.tar.gz
             DJDQfff_certificate.cer
           name: ${{ github.ref_name }}
         env:
