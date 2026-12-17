@@ -23,6 +23,12 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+
+        // Linux(X11) 上 Uno 的 Application.DispatcherShutdownMode 默认是 OnExplicitShutdown，
+        // 而 X11 宿主的退出判断（X11ApplicationHost.ShouldExit）只在 OnLastWindowClose 时
+        // 检查“所有窗口是否已关闭”。默认值下点击标题栏关闭按钮只会销毁窗口，主循环继续运行，
+        // 系统监视器里仍能看到进程。改成 OnLastWindowClose，关闭最后一个窗口即退出程序。
+        DispatcherShutdownMode = DispatcherShutdownMode.OnLastWindowClose;
     }
 
     private void ConfigureServices(LaunchActivatedEventArgs args)
