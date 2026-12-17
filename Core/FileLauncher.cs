@@ -101,6 +101,33 @@ public partial class FileLauncher
 
     private static void LocateOnLinux(string filePath)
     {
+        // 首选 D-Bus：让真正的文件管理器定位并选中目标（文件、目录都支持）。
+        // 不优先用 xdg-open —— 它会把目标交给"默认关联程序"打开：
+        // 本机 inode/directory 的默认程序被设成了 PeaZip，于是"在资源浏览器中打开"变成了打开 PeaZip。
+        if (TryShowViaDbus(filePath))
+            return;
+
+        // D-Bus 不可用时，直接调用常见文件管理器（带 --select 选中目标）。
+        if (TryLocateWithKnownFileManagers(filePath))
+            return;
+
+        // 最后的兜底：打开目标所在目录。
+        string? dir = Directory.Exists(filePath) ? filePath : Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrEmpty(dir) && TryLocateWithKnownFileManagers(dir))
+            return;
+
+        // 实在没有可用文件管理器时，才回退到原来的 xdg-open 实现（见 LocateOnLinuxViaXdgOpen）。
+        LocateOnLinuxViaXdgOpen(filePath);
+    }
+
+    // ==================== 保留：原 xdg-open 定位实现（勿删） ====================
+    // 这是修复前 LocateOnLinux 的原样实现，按要求保留。
+    // 不把它作为主路径的原因：xdg-open 是"用默认关联程序打开"，不是"用文件管理器定位"。
+    // 若系统里 inode/directory 的默认程序是 PeaZip 之类的压缩软件，
+    // xdg-open <目录> 会直接打开 PeaZip，而不是 Dolphin —— 这正是本次 bug 的根因。
+    // 现仅作为所有现代方案都不可用时的最后兜底。
+    private static void LocateOnLinuxViaXdgOpen(string filePath)
+    {
         if (Directory.Exists(filePath))
         {
             Process.Start("xdg-open", filePath);
@@ -115,11 +142,60 @@ public partial class FileLauncher
             Process.Start("xdg-open", dir);
     }
 
+    private static bool TryLocateWithKnownFileManagers(string path)
+    {
+        // 支持 --select 的文件管理器：打开所在目录并选中目标。
+        foreach (var (cmd, selectFlag) in new[]
+                 {
+                     ("dolphin", "--select"),
+                     ("nautilus", "--select"),
+                     ("nemo", "--select"),
+                     ("caja", "--select"),
+                 })
+        {
+            if (TryStart(cmd, selectFlag, path))
+                return true;
+        }
+
+        // 不支持 --select 的文件管理器：退而求其次，打开所在目录。
+        string? dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
+        if (dir is null)
+            return false;
+
+        foreach (var cmd in new[] { "dolphin", "nautilus", "nemo", "caja", "thunar", "pcmanfm" })
+        {
+            if (TryStart(cmd, dir))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryStart(string command, params string[] args)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(command)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            foreach (var arg in args)
+                psi.ArgumentList.Add(arg);
+            Process.Start(psi);
+            return true;
+        }
+        catch
+        {
+            // 命令未安装时 Process.Start 会抛 Win32Exception，这里当作"不可用"处理。
+            return false;
+        }
+    }
+
     private static bool TryShowViaDbus(string filePath)
     {
         try
         {
-            string uri = new Uri(filePath).AbsoluteUri;
             var psi = new ProcessStartInfo("dbus-send")
             {
                 UseShellExecute = false,
@@ -131,7 +207,7 @@ public partial class FileLauncher
                          "--dest=org.freedesktop.FileManager1",
                          "/org/freedesktop/FileManager1",
                          "org.freedesktop.FileManager1.ShowItems",
-                         $"array:string:{uri}", "string:"
+                         $"array:string:{ToFileUri(filePath)}", "string:"
                      })
                 psi.ArgumentList.Add(arg);
 
@@ -142,6 +218,12 @@ public partial class FileLauncher
         {
             return false;
         }
+    }
+
+    /// <summary>把本地绝对路径转成 file:// URI，正确处理空格、中文、#、% 等字符。</summary>
+    private static string ToFileUri(string path)
+    {
+        return new UriBuilder { Scheme = "file", Host = "", Path = Path.GetFullPath(path) }.Uri.AbsoluteUri;
     }
 
     // ==================== Windows P/Invoke ====================
