@@ -8,7 +8,7 @@ public class ReaderVM : IDisposable
     /// <summary>
     /// 现在是否在打开这个本子，如果是的话，这个为真，否则，为假。设置这个是因为加载所有图片很长，有时候图正在加载中，本子就关闭了，需要这个作为
     /// </summary>
-    private bool _IsClosing = false;
+    private volatile bool _IsClosing = false;
 
     /// <summary> </summary>
     public required Manga Manga { set; get; }
@@ -26,7 +26,9 @@ public class ReaderVM : IDisposable
 
     //private IArchiveEntry currentEntry;
 
-    private bool isworking;
+    private readonly object _syncRoot = new();
+
+    private bool _disposed;
 
     private readonly Queue<IArchiveEntry> entries = new();
 
@@ -49,11 +51,20 @@ public class ReaderVM : IDisposable
 
         Stream = new FileStream(Manga.FilePath, FileMode.Open, FileAccess.Read);
 
-        // 压缩包走 ArchiveManga 自己的编码判断，否则 GBK 包在这里又是一片乱码
-        ZipArchive = Manga is ArchiveManga archiveManga
-            ? archiveManga.OpenArchive(Stream)
-            : ArchiveFactory.OpenArchive(Stream);
-        AllEntries = [.. ZipArchive.Entries];
+        try
+        {
+            // 压缩包走 ArchiveManga 自己的编码判断，否则 GBK 包在这里又是一片乱码
+            ZipArchive = Manga is ArchiveManga archiveManga
+                ? archiveManga.OpenArchive(Stream)
+                : ArchiveFactory.OpenArchive(Stream);
+            AllEntries = [.. ZipArchive.Entries];
+        }
+        catch
+        {
+            ZipArchive?.Dispose();
+            Stream.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -63,8 +74,17 @@ public class ReaderVM : IDisposable
     public ReaderVM(Stream stream)
     {
         Stream = stream;
-        ZipArchive = ArchiveFactory.OpenArchive(Stream);
-        AllEntries = [.. ZipArchive.Entries];
+        try
+        {
+            ZipArchive = ArchiveFactory.OpenArchive(Stream);
+            AllEntries = [.. ZipArchive.Entries];
+        }
+        catch
+        {
+            ZipArchive?.Dispose();
+            Stream.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -74,29 +94,24 @@ public class ReaderVM : IDisposable
     /// <returns></returns>
     public Stream? GetOrAddShowedEntry(IArchiveEntry entry)
     {
-        if (isworking) return null;
-
-        try
+        lock (_syncRoot)
         {
-            Stream bitimage;
+            if (_disposed) return null;
 
-            isworking = true;
-            if (!BitmapImagesDic.TryGetValue(entry, out var value))
+            try
             {
-                bitimage = entry.OpenEntryStream();
-                BitmapImagesDic[entry] = bitimage;
-            }
-            else
-            {
-                bitimage = value;
-            }
+                if (!BitmapImagesDic.TryGetValue(entry, out var value))
+                {
+                    value = entry.OpenEntryStream();
+                    BitmapImagesDic[entry] = value;
+                }
 
-            isworking = false;
-            return bitimage;
-        }
-        catch
-        {
-            return null;
+                return value;
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 
@@ -162,13 +177,35 @@ public class ReaderVM : IDisposable
     /// <summary> </summary>
     public void Dispose()
     {
-        _IsClosing = true;
+        lock (_syncRoot)
+        {
+            if (_disposed) return;
 
-        FilteredArchiveImageEntries?.Clear();
+            _disposed = true;
+            _IsClosing = true;
 
-        ZipArchive?.Dispose();
-        Stream?.Dispose();
+            foreach (var stream in BitmapImagesDic.Values)
+                TryDispose(stream);
+            BitmapImagesDic.Clear();
 
-        GC.SuppressFinalize(this);
+            FilteredArchiveImageEntries?.Clear();
+
+            TryDispose(ZipArchive);
+            TryDispose(Stream);
+
+            GC.SuppressFinalize(this);
+        }
+    }
+
+    private static void TryDispose(IDisposable? disposable)
+    {
+        try
+        {
+            disposable?.Dispose();
+        }
+        catch
+        {
+            // 单个资源释放失败不应阻断其余资源的释放
+        }
     }
 }

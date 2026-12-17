@@ -11,6 +11,20 @@
     xmlns:userControls="using:UnoLibrary.UserControls"
     x:Name="rootPage"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Page.Resources>
+        <!--  右键 / 长按 manga 项弹出的菜单：位置由触发手势的元素决定  -->
+        <MenuFlyout x:Key="MangaMenuFlyout" Opening="SharedMangaFlyout_Opening">
+            <MenuFlyoutItem x:Name="DeleteMenuItem" Text="删除" />
+            <MenuFlyoutSeparator />
+            <MenuFlyoutSubItem x:Name="TagSubItem" Text="搜索Tag" />
+            <!--  移动到功能尚不完善，暂时注释
+            <MenuFlyoutSubItem
+                x:Name="moveto"
+                Icon="MoveToFolder"
+                Loading="moveto_Loading"
+                Text="移动到" />  -->
+        </MenuFlyout>
+    </Page.Resources>
     <Grid RowDefinitions="auto,*">
         <CommandBar Grid.Row="0" VerticalAlignment="Center" OverflowButtonVisibility="Collapsed">
             <CommandBar.Content>
@@ -68,41 +82,20 @@
                     SelectionMode="None">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="model:Manga">
-                            <!--  1. 增加一行用于放置 ProgressBar (auto,auto,*,auto)  -->
-                            <Grid Height="300" Background="Transparent" RowDefinitions="auto,auto,*,auto">
-                                <!--  2. 第一行：Name + More 按钮  -->
-                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                                    <TextBlock
-                                        Grid.Column="0"
-                                        Margin="0,0,0,4"
-                                        VerticalAlignment="Center"
-                                        Text="{x:Bind Name}"
-                                        TextWrapping="Wrap" />
-
-                                    <Button
-                                        Grid.Column="1"
-                                        Padding="4"
-                                        VerticalAlignment="Center"
-                                        Background="Transparent"
-                                        BorderThickness="0">
-                                        <FontIcon FontSize="16" Glyph="&#xE712;" />
-                                        <Button.Flyout>
-                                            <MenuFlyout
-                                                Opening="SharedMangaFlyout_Opening"
-                                                Placement="BottomEdgeAlignedRight">
-                                                <MenuFlyoutItem x:Name="DeleteMenuItem" Text="删除" />
-                                                <MenuFlyoutSeparator />
-                                                <MenuFlyoutSubItem x:Name="TagSubItem" Text="搜索Tag" />
-                                                <MenuFlyoutSubItem
-                                                    DataContext="{x:Bind }"
-                                                    x:Name="moveto"
-                                                    Icon="MoveToFolder"
-                                                    Loading="moveto_Loading"
-                                                    Text="移动到" />
-                                            </MenuFlyout>
-                                        </Button.Flyout>
-                                    </Button>
-                                </Grid>
+                            <!--  1. 增加一行用于放置 ProgressBar (auto,*,auto,auto)  -->
+                            <Grid
+                                Height="300"
+                                Background="Transparent"
+                                Holding="MangaItem_Holding"
+                                RightTapped="MangaItem_RightTapped"
+                                RowDefinitions="auto,auto,*,auto">
+                                <!--  2. 第一行：Name  -->
+                                <TextBlock
+                                    Grid.Row="0"
+                                    Margin="0,0,0,4"
+                                    VerticalAlignment="Center"
+                                    Text="{x:Bind Name}"
+                                    TextWrapping="Wrap" />
 
                                 <!--  🔥 3. 第二行：ProgressBar  -->
                                 <ProgressBar
@@ -153,5 +146,10 @@
                 Visibility="Collapsed"
                 x:Load="False" />
         </Grid>
+        <!--  菜单锚点画布：长按/右键时在该位置放置 1x1 透明锚点，让菜单相对锚点向下弹出  -->
+        <Canvas
+            x:Name="MenuAnchorCanvas"
+            Grid.RowSpan="2"
+            IsHitTestVisible="False" />
     </Grid>
 </Page>

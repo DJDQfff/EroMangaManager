@@ -1,4 +1,7 @@
 using Core.Interfaces;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 
 namespace Client;
 
@@ -23,9 +26,19 @@ public sealed partial class NavigationPage : Page, IPageNavigatedToCall
     /// <summary>是否有下载正在进行：下载期间忽略重复点击，避免同一个本子被下载两遍</summary>
     private bool _isOpeningManga;
 
+    /// <summary>当前弹出菜单所属的本子，在菜单 Opening 时使用</summary>
+    private Manga? _currentManga;
+
+    /// <summary>最近一次长按的时间戳：长按后松开可能还会触发 ItemClick，用它来过滤</summary>
+    private long _lastHoldingTimestamp;
+
     private async void Gridview_ItemClick(object _, ItemClickEventArgs e)
     {
         if (e.ClickedItem is not Manga manga || _isOpeningManga)
+            return;
+
+        // 长按是为了弹出菜单，不应该同时触发打开本子
+        if (Environment.TickCount64 - _lastHoldingTimestamp < 1000)
             return;
 
         _isOpeningManga = true;
@@ -154,9 +167,57 @@ public sealed partial class NavigationPage : Page, IPageNavigatedToCall
         //}
     }
 
+    /// <summary>用于把菜单挂在长按/右键位置上的 1x1 透明锚点</summary>
+    private Border? _menuAnchor;
+
+    /// <summary>长按 manga 项：在长按位置弹出右键菜单</summary>
+    private void MangaItem_Holding(object sender, HoldingRoutedEventArgs e)
+    {
+        _lastHoldingTimestamp = Environment.TickCount64;
+
+        // 只在长按识别成功时弹出，避免开始/取消阶段重复触发
+        if (e.HoldingState != HoldingState.Started)
+            return;
+
+        if (sender is FrameworkElement { DataContext: Manga manga })
+            ShowMangaMenu(manga, e.GetPosition(MenuAnchorCanvas));
+
+        e.Handled = true;
+    }
+
+    /// <summary>桌面端鼠标右键 manga 项：弹出右键菜单</summary>
+    private void MangaItem_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: Manga manga })
+            ShowMangaMenu(manga, e.GetPosition(MenuAnchorCanvas));
+
+        e.Handled = true;
+    }
+
+    private void ShowMangaMenu(Manga manga, Windows.Foundation.Point position)
+    {
+        if (Resources["MangaMenuFlyout"] is not MenuFlyout flyout)
+            return;
+
+        // 不用 FlyoutShowOptions.Position：Uno 对 MenuFlyout + 触控输入会把弹层放到触控点上方；
+        // 改为把 1x1 透明锚点放到触控/右键位置，再让菜单相对锚点向下弹出，
+        // 下方空间不足时由 PopupPanel 自动翻转。
+        _menuAnchor ??= new Border { Width = 1, Height = 1 };
+        if (_menuAnchor.Parent is null)
+            MenuAnchorCanvas.Children.Add(_menuAnchor);
+        Canvas.SetLeft(_menuAnchor, position.X);
+        Canvas.SetTop(_menuAnchor, position.Y);
+
+        _currentManga = manga;
+        flyout.ShowAt(
+            _menuAnchor,
+            new FlyoutShowOptions { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft }
+        );
+    }
+
     private void SharedMangaFlyout_Opening(object sender, object _)
     {
-        if (sender is MenuFlyout { Target.DataContext: Manga currentManga } menuFlyout)
+        if (sender is MenuFlyout menuFlyout && _currentManga is { } currentManga)
         {
             // 1. 处理“删除”菜单项的 Command
             var deleteMenuItem = menuFlyout
@@ -189,32 +250,40 @@ public sealed partial class NavigationPage : Page, IPageNavigatedToCall
                 }
             }
 
-            // 3. 处理“移动到”子菜单
-            var movetoItem = menuFlyout
-                .Items.OfType<MenuFlyoutSubItem>()
-                .FirstOrDefault(x => x.Name == "moveto");
-            if (movetoItem != null)
-            {
-                movetoItem.Items.Clear();
+            // 3. 处理“移动到”子菜单（功能尚不完善，暂时注释）
+            //var movetoItem = menuFlyout
+            //    .Items.OfType<MenuFlyoutSubItem>()
+            //    .FirstOrDefault(x => x.Name == "moveto");
+            //if (movetoItem != null)
+            //{
+            //    movetoItem.Items.Clear();
 
-                foreach (var tag in ViewModel.Groups)
-                {
-                    var menuItem = new MenuFlyoutItem
-                    {
-                        Text = tag.Name,
-                        DataContext = tag,
-                        //Command = ViewModel.SearchByTagCommand,
-                        CommandParameter = tag,
-                    };
-                    movetoItem.Items.Add(menuItem);
-                }
-            }
+            //    foreach (var tag in ViewModel.Groups)
+            //    {
+            //        var menuItem = new MenuFlyoutItem
+            //        {
+            //            Text = tag.Name,
+            //            DataContext = tag,
+            //            //Command = ViewModel.SearchByTagCommand,
+            //            CommandParameter = tag,
+            //        };
+            //        movetoItem.Items.Add(menuItem);
+            //    }
+            //}
         }
     }
 
-    private void moveto_Loading(FrameworkElement sender, object args)
-    {
-        if (sender is MenuFlyoutSubItem { DataContext: Manga manga } item)
-            item.Items.Single(x => x.DataContext == ViewModel.SelectedGroup).IsEnabled = false;
-    }
+    //private void moveto_Loading(FrameworkElement sender, object args)
+    //{
+    //    if (sender is not MenuFlyoutSubItem item)
+    //        return;
+
+    //    if (
+    //        item
+    //            .Items.OfType<MenuFlyoutItem>()
+    //            .FirstOrDefault(x => x.DataContext == ViewModel.SelectedGroup)
+    //        is { } selectedGroupItem
+    //    )
+    //        selectedGroupItem.IsEnabled = false;
+    //}
 }
