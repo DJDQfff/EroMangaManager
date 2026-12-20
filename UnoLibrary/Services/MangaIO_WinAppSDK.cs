@@ -9,7 +9,9 @@ public class MangaIO_WinAppSDK(CoverHelper coverHelper) : MangaIO
             // 结合思路二的简洁性：用 switch 表达式直接路由
             var coverpath = manga switch
             {
-                FolderManga folder => LoadCoverFromInternalFolder(folder.FilePath),
+                FolderManga folder => await Task.Run(() =>
+                    LoadCoverFromInternalFolder(folder.FilePath)
+                ),
                 ArchiveManga archive => await coverHelper.TryCreatCoverFileAsync(archive, null),
             };
 

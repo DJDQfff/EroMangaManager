@@ -30,16 +30,28 @@ public class Group<TKey, TElement> : IGrouping<TKey, TElement>, IDisposable
         foreach (var file in _files) Collections.Add(file);
     }
 
+    /// <summary>
+    /// 通过键初始化分组
+    /// </summary>
+    /// <param name="key">分组依据的键</param>
     public void Initial(TKey key)
     {
         Key = key;
     }
 
+    /// <summary>
+    /// 添加单个重复项到分组
+    /// </summary>
+    /// <param name="element">要添加的重复项</param>
     public void AddElement(TElement element)
     {
         Collections.Add(element);
     }
 
+    /// <summary>
+    /// 批量添加重复项到分组
+    /// </summary>
+    /// <param name="elements">要添加的重复项集合</param>
     public void AddElement(IEnumerable<TElement> elements)
     {
         foreach (var element in elements) Collections.Add(element);

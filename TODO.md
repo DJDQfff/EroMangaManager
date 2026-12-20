@@ -11,8 +11,6 @@
   > - Linux：`sudo ufw allow 12965/tcp`（firewalld 则为 `sudo firewall-cmd --add-port=12965/tcp --permanent`）
   > 端口号 12965 目前在 `Server/ASPNETCoreServer.cs`、`ServerPage.xaml.cs`、清单文件里多处硬编码，最好抽成常量/配置项统一引用，避免以后改端口时漏改。
 
-- [ ] 漫画相等性比较，可以添加相似比较，
-
 - [ ] manga在外部exe进程结束后，将重新加载信息时。若文件较大，加载时间较长如果此时调用删除方法，两方法将发生冲突，会导致UI线程错误。
 
   >

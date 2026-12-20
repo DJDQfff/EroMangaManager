@@ -75,6 +75,7 @@ public partial class App : Application
                             services.AddTransient<GlobalSearchPage>();
                             services.AddTransient<TagsManagePage>();
                             services.AddTransient<FindSameManga>();
+                            services.AddTransient<FindSameMangaPage2>();
                             services.AddTransient<IrregularNameSearch>();
                             services.AddSingleton<ServerPage>();
                             services.AddSingleton<INotifier, Notifier>();

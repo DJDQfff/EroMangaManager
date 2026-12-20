@@ -1,5 +1,8 @@
 ﻿namespace Core;
 
+/// <summary>
+/// 提供文件大小格式化方法。
+/// </summary>
 public static class FileSizeHelper
 {
     private static readonly string[] BinaryUnits = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
