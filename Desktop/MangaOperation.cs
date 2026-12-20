@@ -101,16 +101,55 @@ public partial class MangaOperationViewModel(
             await MangaIO.LoadMangaInfo(manga);
 
             // 这里注意：如果 Manga 实现了 INotifyPropertyChanged，直接赋值即可更新 UI
-            manga.CoverUri = path;
+            await RunOnUIThreadAsync(() => manga.CoverUri = path);
 
             // 如果有必要，刷新 ObservableCollection 以触发 UI 更新
             // observableCollectionVm.PlaceInCorrectGroup(manga); 
         }
         else
         {
-            observableCollectionVm.RemoveManga(manga);
-            observableCollectionVm.InvokeEvent_AfterDeleteMnagaSource(manga);
+            // 删除集合项与触发事件必须在 UI 线程执行，
+            // 否则 ListView 同步 ItemsSource 时会抛出“DependencyProperty 不能在非 UI 线程访问”
+            await RunOnUIThreadAsync(() =>
+            {
+                observableCollectionVm.RemoveManga(manga);
+                observableCollectionVm.InvokeEvent_AfterDeleteMnagaSource(manga);
+            });
         }
+    }
+
+    /// <summary>
+    /// 把 UI 相关操作切回 UI 线程执行；已在 UI 线程时直接执行。
+    /// </summary>
+    private async Task RunOnUIThreadAsync(Action action)
+    {
+        var dispatcherQueue = mainPage.DispatcherQueue;
+        if (dispatcherQueue is null || dispatcherQueue.HasThreadAccess)
+        {
+            action();
+            return;
+        }
+
+        var tcs = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (
+            !dispatcherQueue.TryEnqueue(() =>
+            {
+                try
+                {
+                    action();
+                    tcs.TrySetResult(null);
+                }
+                catch (Exception ex)
+                {
+                    tcs.TrySetException(ex);
+                }
+            })
+        )
+        {
+            tcs.TrySetException(new InvalidOperationException("无法切换到 UI 线程执行操作。"));
+        }
+
+        await tcs.Task;
     }
 
     [RelayCommand]

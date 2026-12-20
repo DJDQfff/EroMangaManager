@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
-        <GenerateDocumentationFile>True</GenerateDocumentationFile>
         <Configurations>Debug;Release</Configurations>
         <PackageId>Core</PackageId>
         <Version>1.0.0</Version>

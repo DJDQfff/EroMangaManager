@@ -14,7 +14,7 @@ public record Pages : IPages
             StringsExtension.ResourceLoader.GetString(StringsEnum.GlobalSearch.ToString()), new(Symbol.Find)),
         new(typeof(TagsManagePage), StringsEnum.MangaTagsManage,
             StringsExtension.ResourceLoader.GetString(StringsEnum.MangaTagsManage.ToString()), new(Symbol.Manage)),
-        new(typeof(FindSameManga), StringsEnum.FindSameMangaByName,
+        new(typeof(FindSameMangaPage2), StringsEnum.FindSameMangaByName,
             StringsExtension.ResourceLoader.GetString(StringsEnum.FindSameMangaByName.ToString()), new(Symbol.Copy)),
         //new(typeof(RemoveRepeatTags2), StringsExtension.ResourceLoader.GetString(StringsEnum.RemoveRepeatTags.ToString()), new(Symbol.Tag)),
         new(typeof(IrregularNameSearch), StringsEnum.IrregularName,
