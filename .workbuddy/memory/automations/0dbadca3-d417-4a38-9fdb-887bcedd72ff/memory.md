@@ -23,3 +23,8 @@
 - 七个包 NuGet 最新版仍为 8.3.261208（Primitives 共 16 个版本，无新增）；复检 nuspec：仅 net8.0-windows / net9.0* 依赖组，Uno.WinUI 仍 5.5.87；lib 仍无 net10.0（仅 net7/net8/net9 系列）。
 - GitHub releases 最新仍 8.3.261208（2026-12-09T01:31Z）；#916 merged / #908 closed-not-merged / Tooling#332 merged / Tooling#325 closed-not-merged，均无变化。
 - 未修改任何项目文件。
+
+## 2026-12-21
+- 状态：**无变化，仍不支持 Uno 7**
+- 七个包 NuGet 最新版仍为 8.3.261208（列表末尾无新增）；GitHub releases 最新仍 8.3.261208（2026-12-09T01:31Z）；#916 / Tooling#332 仍 merged，#908 / Tooling#325 仍 closed-not-merged。
+- 未修改任何项目文件。

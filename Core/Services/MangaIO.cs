@@ -65,9 +65,12 @@ public class MangaIO
     {
         if (!Directory.Exists(folderPath))
             return null;
+        // 文件系统枚举顺序不保证按名称，封面按设计意图取相对路径自然排序后的第一个图片
         var directoryinfo = new DirectoryInfo(folderPath)
             .EnumerateFiles("*.*", new EnumerationOptions { RecurseSubdirectories = true })
-            .FirstOrDefault(x => SupportedType.ImageType.Contains(x.Extension));
+            .Where(x => SupportedType.ImageType.Contains(x.Extension, StringComparer.OrdinalIgnoreCase))
+            .OrderBy(x => Path.GetRelativePath(folderPath, x.FullName), NaturalStringComparer.Instance)
+            .FirstOrDefault();
 
         return directoryinfo?.FullName;
     }
