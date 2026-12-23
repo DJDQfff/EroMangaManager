@@ -1,4 +1,6 @@
-﻿namespace UnoLibrary.Services;
+﻿using Core.Algorithm;
+
+namespace UnoLibrary.Services;
 
 /// <summary>
 /// 封面帮助类
@@ -100,15 +102,15 @@ public class CoverHelper
         // 开包走 ArchiveManga 自己的入口，条目名编码由它决定（GBK 包才认得出图片名）
         using (var zipArchive = manga.OpenArchive())
         {
-            foreach (var entry in zipArchive.Entries)
+            // 压缩包内条目顺序由打包工具决定，不保证是文件名顺序；
+            // 封面按设计意图取文件名自然排序后的第一个可用图片
+            var entry = zipArchive
+                .Entries.OrderBy(x => x.Key, NaturalStringComparer.Instance)
+                .FirstOrDefault(x => x.EntryFilter(filteredImages));
+            if (entry is not null)
             {
-                bool canuse = entry.EntryFilter(filteredImages);
-                if (canuse)
-                {
-                    path = Path.Combine(coverfolder.Path, manga.FileDisplayName + ".jpg");
-                    entry.WriteToFile(path);
-                    break;
-                }
+                path = Path.Combine(coverfolder.Path, manga.FileDisplayName + ".jpg");
+                entry.WriteToFile(path);
             }
         }
 
