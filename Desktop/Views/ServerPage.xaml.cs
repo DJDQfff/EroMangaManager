@@ -33,29 +33,19 @@ public sealed partial class ServerPage : Page
             {
                 logListView.ItemsSource = ServerViewmodel.Logs;
 
-                ServerViewmodel.CallCoverSetterAppendWorks += async mangas =>
-                {
-                    var tcs = new TaskCompletionSource();
-                    this.DispatcherQueue.TryEnqueue(() =>
-                    {
-                        _ = App
-                            .Services.GetRequiredService<CoverSetter>()
-                            .MultiLoadWork(mangas, true, true)
-                            .ContinueWith(_ => tcs.SetResult());
-                    });
-                    await tcs.Task;
-                };
-
                 ServerViewmodel.CallCoverSetterSingleWork += async manga =>
                 {
                     var tcs = new TaskCompletionSource();
-                    this.DispatcherQueue.TryEnqueue(() =>
+                    var queued = this.DispatcherQueue.TryEnqueue(() =>
                     {
                         _ = App
                             .Services.GetRequiredService<CoverSetter>()
                             .SingleLoadWork(manga, true, true)
-                            .ContinueWith(_ => tcs.SetResult());
+                            .ContinueWith(_ => tcs.TrySetResult());
                     });
+                    // 调度队列已关闭（应用退出中）：直接放行，别让服务端请求或后台预热永久挂住
+                    if (!queued)
+                        tcs.TrySetResult();
                     await tcs.Task;
                 };
 

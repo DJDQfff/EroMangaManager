@@ -10,8 +10,8 @@ public class MangaAPIClient
     /// </summary>
     private HttpClient downloadClient = null!;
     /// <summary>
-    /// 列表类接口（随机/分页取本子）专用：服务端返回前会预热封面，耗时可能超过 5 秒，
-    /// 用默认的 5 秒 client 容易在首屏加载时被误判为超时。
+    /// 列表类接口（随机/分页取本子）专用：服务端已改为返回后再后台预热封面，列表本身很快，
+    /// 这里保留较宽松的超时只作兜底，避免个别慢请求被 5 秒误杀。
     /// </summary>
     private HttpClient listClient = null!;
     public Uri BaseAddress => client.BaseAddress!;

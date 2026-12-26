@@ -1,9 +1,12 @@
-﻿using System.Collections.ObjectModel;
+﻿using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Threading.Channels;
 using Core.DTOs;
 using Core.Models;
 using Core.Services;
@@ -40,8 +43,26 @@ public class ASPNETCoreServer(
     // ───────── 事件 ─────────
     public event Func<Manga, Task<bool>> EventDeleteMang = null!;
     public event Func<Manga, Task> CallCoverSetterSingleWork = null!;
-    public event Func<IEnumerable<Manga>, Task> CallCoverSetterAppendWorks = null!;
-    private static readonly SemaphoreSlim _coverSemaphore = new(1, 1);
+
+    // ───────── 封面后台预热 ─────────
+    /// <summary>预热并发上限：与原来的并行预热一致，别把宿主线程队列和磁盘同时压满</summary>
+    private const int CoverPrewarmConcurrency = 4;
+
+    /// <summary>预热队列容量：满了就丢，不阻塞请求线程，也不会无限堆积</summary>
+    private const int CoverPrewarmQueueCapacity = 256;
+
+    /// <summary>
+    /// 正在生成封面的本子（guid → 生成任务）。请求与后台预热共用这一张表，保证同一本子单飞。
+    /// </summary>
+    private readonly Dictionary<string, Task> _coverTasks = [];
+    private readonly Lock _coverLock = new();
+
+    /// <summary>已进预热队列、还没处理完的 guid，避免翻页时同一个本子反复排队</summary>
+    private readonly ConcurrentDictionary<string, byte> _prewarmPending = new(StringComparer.Ordinal);
+
+    /// <summary>预热队列与停止信号；服务未运行时为 null，预热请求直接丢弃</summary>
+    private Channel<Manga>? _prewarmChannel;
+    private CancellationTokenSource? _prewarmCts;
 
     // ───────── 日志 ─────────
     /// <summary>
@@ -231,8 +252,9 @@ public class ASPNETCoreServer(
         app.UseCors();
 
         // linux：sudo ufw allow from 192.168.0.0/24 to any port 12965 proto tcp
-        app.Urls.Add("http://*:12965");
+        app.Urls.Add($"http://*:{Port}");
         MapHttpMethod(app);
+        StartCoverPrewarm(app);
 
         _serverTask = app.RunAsync();
     }
@@ -322,26 +344,126 @@ public class ASPNETCoreServer(
     }
 
     /// <summary>
-    /// 提前为即将返回的本子生成封面（有界并发），客户端随后请求 /covers/file 就能直接命中文件。
-    /// 客户端断开/切换分组时通过 ct 停止继续预热。
+    /// 确保某个本子的封面已生成。同一个本子同时只跑一份生成任务：
+    /// 后台预热正在生成时又来了 <c>/covers/file</c>，后来者直接等同一份任务，不会并发生成同一个封面文件。
     /// </summary>
-    private async Task PrewarmCoversAsync(IReadOnlyList<Manga> mangas, CancellationToken ct)
+    private Task EnsureCoverAsync(Manga manga)
     {
-        if (mangas.Count == 0 || CallCoverSetterSingleWork is null)
+        lock (_coverLock)
+        {
+            if (_coverTasks.TryGetValue(manga.Guid, out var running))
+                return running;
+
+            var task = CallCoverSetterSingleWork.Invoke(manga);
+            _coverTasks[manga.Guid] = task;
+
+            // 完成后立刻摘表：表项只覆盖“生成中”这段窗口，不会随本子数量增长
+            _ = task.ContinueWith(
+                completed =>
+                {
+                    _ = completed.Exception; // 标记已观察：后台预热失败不该变成未处理异常
+                    lock (_coverLock)
+                        _coverTasks.Remove(manga.Guid);
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default
+            );
+
+            return task;
+        }
+    }
+
+    /// <summary>
+    /// 把一批本子放进后台预热队列，调用方立即返回。
+    /// </summary>
+    /// <remarks>
+    /// 队列有界：满了直接丢弃（封面仍可由 <c>/covers/file</c> 按需生成），
+    /// 并去重同一本子，避免客户端连续翻页时任务无限堆积。
+    /// </remarks>
+    private void QueueCoverPrewarm(IReadOnlyList<Manga> mangas)
+    {
+        var channel = _prewarmChannel;
+        if (channel is null || mangas.Count == 0 || CallCoverSetterSingleWork is null)
             return;
 
+        foreach (var manga in mangas)
+        {
+            if (!_prewarmPending.TryAdd(manga.Guid, 0))
+                continue;
+
+            if (!channel.Writer.TryWrite(manga))
+                _prewarmPending.TryRemove(manga.Guid, out _);
+        }
+    }
+
+    /// <summary>
+    /// 启动固定数量的预热工作线程，随服务一起停止。
+    /// </summary>
+    private void StartCoverPrewarm(WebApplication app)
+    {
+        _prewarmCts = new CancellationTokenSource();
+        _prewarmChannel = Channel.CreateBounded<Manga>(
+            new BoundedChannelOptions(CoverPrewarmQueueCapacity)
+            {
+                SingleReader = false,
+                SingleWriter = false,
+                // 满了让 TryWrite 返回 false，绝不让请求线程等队列
+                FullMode = BoundedChannelFullMode.Wait,
+            }
+        );
+
+        var reader = _prewarmChannel.Reader;
+        var token = _prewarmCts.Token;
+        for (var i = 0; i < CoverPrewarmConcurrency; i++)
+            _ = RunCoverPrewarmWorkerAsync(reader, token);
+
+        // 服务停止（应用退出/宿主关闭）时收尾，不会留下孤立的预热任务
+        app.Lifetime.ApplicationStopping.Register(StopCoverPrewarm);
+    }
+
+    private async Task RunCoverPrewarmWorkerAsync(ChannelReader<Manga> reader, CancellationToken ct)
+    {
         try
         {
-            await Parallel.ForEachAsync(
-                mangas,
-                new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
-                async (manga, _) => await CallCoverSetterSingleWork.Invoke(manga)
-            );
+            await foreach (var manga in reader.ReadAllAsync(ct))
+            {
+                try
+                {
+                    await EnsureCoverAsync(manga);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"封面预热失败 {manga.Guid}：{ex.Message}");
+                }
+                finally
+                {
+                    _prewarmPending.TryRemove(manga.Guid, out _);
+                }
+            }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
-            // 客户端已切走/断开，剩下的封面不再预热
+            // 服务已停止：丢掉剩下的预热请求，进行中的那本生成完就退出
         }
+    }
+
+    /// <summary>
+    /// 停止预热：不再接新请求，队列里的直接丢弃。
+    /// </summary>
+    /// <remarks>
+    /// 委托没有取消参数，正在生成的那一本无法中断，跑完当前这本工作线程就退出。
+    /// </remarks>
+    private void StopCoverPrewarm()
+    {
+        var channel = _prewarmChannel;
+        var cts = _prewarmCts;
+        _prewarmChannel = null;
+        _prewarmCts = null;
+
+        channel?.Writer.TryComplete();
+        cts?.Cancel();
+        _prewarmPending.Clear();
     }
 
     private void MapHttpMethod(WebApplication app)
@@ -404,34 +526,31 @@ public class ASPNETCoreServer(
         );
         _ = app.MapGet(
             "/folders/{guid}/{index}/{amount}",
-            async (string guid, int index, int amount, HttpContext context) =>
-            {
-                var group = _guidIndex.FindGroup(guid);
-                if (group != null)
-                {
-                    var mangas = group.Mangas.Skip(index).Take(amount).ToList();
-                    // 这些就是要发给客户端的本子，先在日志里以卡片形式列出来
-                    foreach (var manga in mangas)
-                        LogManga(context, manga);
-
-                    await CallCoverSetterAppendWorks.Invoke(mangas);
-                    return Results.Ok(mangas);
-                }
-                else
-                {
-                    return Results.NotFound();
-                }
-            }
-        );
-        _ = app.MapGet(
-            "/folders/{guid}/random/{amount}",
-            async (string guid, int amount, HttpContext context, CancellationToken ct) =>
+            (string guid, int index, int amount, HttpContext context) =>
             {
                 var group = _guidIndex.FindGroup(guid);
                 if (group is null)
                     return Results.NotFound();
 
-                // 拷一份快照：抽样、Count、预热都基于同一份数据，避免刷新/删除时下标错位
+                var mangas = group.Mangas.Skip(index).Take(amount).ToList();
+                // 这些就是要发给客户端的本子，先在日志里以卡片形式列出来
+                foreach (var manga in mangas)
+                    LogManga(context, manga);
+
+                // 封面交给后台预热，列表立刻返回；客户端随后请求 /covers/file 一般已命中文件
+                QueueCoverPrewarm(mangas);
+                return Results.Ok(mangas);
+            }
+        );
+        _ = app.MapGet(
+            "/folders/{guid}/random/{amount}",
+            (string guid, int amount, HttpContext context) =>
+            {
+                var group = _guidIndex.FindGroup(guid);
+                if (group is null)
+                    return Results.NotFound();
+
+                // 拷一份快照：抽样、Count 都基于同一份数据，避免刷新/删除时下标错位
                 var snapshot = group.Mangas.ToList();
                 var mangas = PickRandom(snapshot, Math.Clamp(amount, 1, 50));
 
@@ -439,7 +558,7 @@ public class ASPNETCoreServer(
                 foreach (var manga in mangas)
                     LogManga(context, manga);
 
-                await PrewarmCoversAsync(mangas, ct);
+                QueueCoverPrewarm(mangas);
                 return Results.Ok(
                     new RandomMangasDTO
                     {
@@ -485,7 +604,7 @@ public class ASPNETCoreServer(
                         // 如果委托支持单条处理，建议传入 [manga]
                         if (manga != null)
                         {
-                            await CallCoverSetterSingleWork.Invoke(manga);
+                            await EnsureCoverAsync(manga);
                             // 边发边记：这条已经发给客户端了
                             LogManga(context, manga);
                             // 2. 立即返回当前处理好的 manga
@@ -588,7 +707,7 @@ public class ASPNETCoreServer(
                 var file = _guidIndex.GetManga(guid);
 
                 LogManga(httpContext, file);
-                await CallCoverSetterSingleWork.Invoke(file);
+                await EnsureCoverAsync(file);
                 var cover = file?.CoverUri;
 
                 return File.Exists(cover) ? Results.File(cover) : Results.NotFound();
@@ -600,7 +719,7 @@ public class ASPNETCoreServer(
             {
                 var file = _guidIndex.GetManga(guid);
                 LogManga(context, file);
-                await CallCoverSetterSingleWork.Invoke(file);
+                await EnsureCoverAsync(file);
                 var cover = file?.CoverUri;
                 if (cover is null || !File.Exists(cover))
                     return Results.NotFound();
