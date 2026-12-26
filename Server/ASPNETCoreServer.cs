@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using Core.DTOs;
 using Core.Models;
 using Core.Services;
@@ -293,6 +294,53 @@ public class ASPNETCoreServer(
         return Results.Empty;
     }
 
+    /// <summary>
+    /// 从 source 中随机抽取不重复的 take 个元素。
+    /// </summary>
+    private static List<Manga> PickRandom(IReadOnlyList<Manga> source, int take)
+    {
+        take = Math.Min(take, source.Count);
+        if (take <= 0)
+            return [];
+
+        // 取得多（或全取）时整体打乱再截断，避免 HashSet 采样在 take≈count 时反复重试
+        if (take * 2 >= source.Count)
+        {
+            var all = source.ToList();
+            Random.Shared.Shuffle(CollectionsMarshal.AsSpan(all));
+            return all.GetRange(0, take);
+        }
+
+        var picked = new HashSet<int>(take);
+        while (picked.Count < take)
+            picked.Add(Random.Shared.Next(source.Count));
+
+        return picked.Select(i => source[i]).ToList();
+    }
+
+    /// <summary>
+    /// 提前为即将返回的本子生成封面（有界并发），客户端随后请求 /covers/file 就能直接命中文件。
+    /// 客户端断开/切换分组时通过 ct 停止继续预热。
+    /// </summary>
+    private async Task PrewarmCoversAsync(IReadOnlyList<Manga> mangas, CancellationToken ct)
+    {
+        if (mangas.Count == 0 || CallCoverSetterSingleWork is null)
+            return;
+
+        try
+        {
+            await Parallel.ForEachAsync(
+                mangas,
+                new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
+                async (manga, _) => await CallCoverSetterSingleWork.Invoke(manga)
+            );
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // 客户端已切走/断开，剩下的封面不再预热
+        }
+    }
+
     private void MapHttpMethod(WebApplication app)
     {
         //中间件：记录日志
@@ -370,6 +418,33 @@ public class ASPNETCoreServer(
                 {
                     return Results.NotFound();
                 }
+            }
+        );
+        _ = app.MapGet(
+            "/folders/{guid}/random/{amount}",
+            async (string guid, int amount, HttpContext context, CancellationToken ct) =>
+            {
+                var group = collectionVM.MangasGroups.FirstOrDefault(x => x.Guid == guid);
+                if (group is null)
+                    return Results.NotFound();
+
+                // 拷一份快照：抽样、Count、预热都基于同一份数据，避免刷新/删除时下标错位
+                var snapshot = group.Mangas.ToList();
+                var mangas = PickRandom(snapshot, Math.Clamp(amount, 1, 50));
+
+                // 这些就是要发给客户端的本子，先在日志里以卡片形式列出来
+                foreach (var manga in mangas)
+                    LogManga(context, manga);
+
+                await PrewarmCoversAsync(mangas, ct);
+                return Results.Ok(
+                    new RandomMangasDTO
+                    {
+                        Guid = guid,
+                        Count = snapshot.Count,
+                        Mangas = mangas,
+                    }
+                );
             }
         );
 

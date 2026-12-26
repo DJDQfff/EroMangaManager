@@ -9,6 +9,11 @@ public class MangaAPIClient
     /// 用带 5 秒超时的 client 会在拿到响应前就被取消，表现成“点第一下没反应”。
     /// </summary>
     private HttpClient downloadClient = null!;
+    /// <summary>
+    /// 列表类接口（随机/分页取本子）专用：服务端返回前会预热封面，耗时可能超过 5 秒，
+    /// 用默认的 5 秒 client 容易在首屏加载时被误判为超时。
+    /// </summary>
+    private HttpClient listClient = null!;
     public Uri BaseAddress => client.BaseAddress!;
     public ServerStorage ServerStorage;
 
@@ -39,6 +44,9 @@ public class MangaAPIClient
             // 下载时长由调用方用 CancellationToken 控制
             Timeout = Timeout.InfiniteTimeSpan,
         };
+
+        listClient?.Dispose();
+        listClient = new HttpClient { BaseAddress = baseAddress, Timeout = TimeSpan.FromSeconds(20) };
     }
 
     public async Task<bool> CheckConnectionAsync()
@@ -105,7 +113,20 @@ public class MangaAPIClient
     {
         if (index < 0) index = 0;
         var url = $"/folders/{groupGuid}/{index}/{take}";
-        return client.GetFromJsonAsync<IEnumerable<Manga>>(url);
+        return listClient.GetFromJsonAsync<IEnumerable<Manga>>(url);
+    }
+
+    /// <summary>
+    /// 一次请求批量获取指定 group 的 N 个不重复随机本子（同时带回分组总数）
+    /// </summary>
+    public Task<RandomMangasDTO?> GetRandomMangasAsync(
+        string groupGuid,
+        int amount,
+        CancellationToken ct = default
+    )
+    {
+        var url = $"/folders/{groupGuid}/random/{amount}";
+        return listClient.GetFromJsonAsync<RandomMangasDTO>(url, ct);
     }
 
     // 客户端 ApiClient 最优雅的写法

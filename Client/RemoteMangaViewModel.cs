@@ -19,13 +19,12 @@ public partial class RemoteMangaViewModel(MangaAPIClient _client) : ObservableOb
         await UpdateSelectedGroupRandomManga();
     }
 
-    // 切换分组的唯一刷新入口：先更新数量/页数，再刷新列表
+    // 切换分组的唯一刷新入口：一次批量请求同时拿到数量和随机列表
     async partial void OnSelectedGroupChanged(MangasGroupDTO value)
     {
         // Groups 重建时选中项会被清空，这里跳过
         if (value is null)
             return;
-        await UpdateMangaCountPageAmount(value);
         await FillRandomMangas(value);
     }
 
@@ -157,24 +156,45 @@ public partial class RemoteMangaViewModel(MangaAPIClient _client) : ObservableOb
     public async Task UpdateSelectedGroupRandomManga()
     {
         if (SelectedGroup is null) return;
-        await UpdateMangaCount(SelectedGroup);
         await FillRandomMangas(SelectedGroup);
     }
 
-    /// <summary>用 group.Count 随机填充 Mangas，调用前需保证 Count 已是最新</summary>
+    /// <summary>最近一次随机刷新的取消源：新的刷新会取消旧请求，避免旧结果覆盖新列表</summary>
+    private CancellationTokenSource? _fillCts;
+
+    /// <summary>一次请求批量获取随机本子，并同步更新 group.Count 与 MaxPageIndex</summary>
     private async Task FillRandomMangas(MangasGroupDTO group)
     {
-        Mangas.Clear();
-        for (var i = 0; i < DisplayAmount; i++)
-        {
-            var random =
-                group.Count < DisplayAmount
-                    ? 0
-                    : Random.Shared.Next(group.Count - 1);
-            var mangas = await _client.GetSequenceMangasAsync(group.Guid, random, 1);
+        _fillCts?.Cancel();
+        using var cts = new CancellationTokenSource();
+        _fillCts = cts;
 
-            var manga = mangas!.First();
-            AddManga_SetCoverUri(manga);
+        try
+        {
+            var result = await _client.GetRandomMangasAsync(group.Guid, DisplayAmount, cts.Token);
+            if (result is null || cts.IsCancellationRequested)
+                return;
+
+            group.Count = result.Count;
+            MaxPageIndex = (group.Count + DisplayAmount - 1) / DisplayAmount;
+
+            Mangas.Clear();
+            foreach (var manga in result.Mangas)
+                AddManga_SetCoverUri(manga);
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            // 已有新的刷新接管，丢弃这次结果
+        }
+        catch (Exception ex)
+        {
+            // 网络/超时/分组不存在：保留当前列表，提示错误
+            ShowErrorDebug.ShowErrorContentDialog($"加载分组「{group.Name}」失败：{ex.Message}");
+        }
+        finally
+        {
+            if (_fillCts == cts)
+                _fillCts = null;
         }
     }
 
