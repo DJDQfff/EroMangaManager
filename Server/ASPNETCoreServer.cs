@@ -18,7 +18,7 @@ public class ASPNETCoreServer(
     SearchFilterViewModelFactory filterFactory,
     ObservableCollectionVM collectionVM,
     MangaIO mangaIO
-)
+) : IDisposable
 {
     /// <summary>
     /// 放在 HttpContext.Items 里，标记“这次请求已经用 manga 卡片记过日志了”，
@@ -27,6 +27,9 @@ public class ASPNETCoreServer(
     private const string MangaLoggedKey = "MangaLogged";
 
     private Task? _serverTask;
+
+    /// <summary>宿主实例：停止时要用它走 Kestrel 的正常收尾（ApplicationStopping → 停止监听 → 释放端口）</summary>
+    private WebApplication? _app;
     private readonly HashSet<string> _loggedMangaGuids = [];
     private readonly Lock _logLock = new();
 
@@ -257,6 +260,84 @@ public class ASPNETCoreServer(
         StartCoverPrewarm(app);
 
         _serverTask = app.RunAsync();
+        _app = app;
+    }
+
+    /// <summary>
+    /// 优雅停止内置服务：Kestrel 不再接受新连接，等在途请求收尾，
+    /// 然后触发 ApplicationStopping（封面预热收尾）并释放端口，日志里能看到正常的停止记录。
+    /// </summary>
+    /// <param name="timeout">
+    /// 停止超时；到点仍没停完就继续往下走（调用方随后会结束进程），避免退出被卡住。
+    /// </param>
+    public async Task StopAsync(TimeSpan? timeout = null)
+    {
+        // 先摘掉引用：重复调用/并发调用时只有第一个能拿到实例
+        var app = Interlocked.Exchange(ref _app, null);
+        var runTask = Interlocked.Exchange(ref _serverTask, null);
+
+        if (app is null && runTask is null)
+            return;
+
+        try
+        {
+            if (app is not null)
+                await app.StopAsync(timeout ?? TimeSpan.FromSeconds(3));
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"[Server] 停止服务超时或失败：{e.Message}");
+        }
+        finally
+        {
+            // RunAsync 在宿主停止后完成，等它收尾（日志刷出）再释放实例
+            if (runTask is not null)
+            {
+                try
+                {
+                    await runTask;
+                }
+                catch (Exception e)
+                {
+                    Debug.WriteLine($"[Server] 服务运行任务结束异常：{e.Message}");
+                }
+            }
+
+            if (app is not null)
+            {
+                try
+                {
+                    await app.DisposeAsync();
+                }
+                catch (Exception e)
+                {
+                    Debug.WriteLine($"[Server] 释放服务实例失败：{e.Message}");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// 兜底释放：正常退出流程会先 await <see cref="StopAsync"/>，
+    /// 这里只保证容器销毁服务时端口和宿主不会漏掉。
+    /// 同步释放（不阻塞等 Kestrel 收尾），避免在 UI 线程上阻塞导致死锁。
+    /// </summary>
+    public void Dispose()
+    {
+        var app = Interlocked.Exchange(ref _app, null);
+        Interlocked.Exchange(ref _serverTask, null);
+
+        if (app is null)
+            return;
+
+        try
+        {
+            ((IDisposable)app).Dispose();
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"[Server] Dispose 释放服务实例失败：{e.Message}");
+        }
     }
 
     /// <summary>

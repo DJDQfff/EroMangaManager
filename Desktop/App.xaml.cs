@@ -250,6 +250,15 @@ public partial class App : Application
         window.Content = shell;
         RootWindow = window;
 
+        // 关窗即退出：Uno 的 X11 宿主在窗口关闭后不一定能把窗口注册表清空，
+        // 主循环会一直空转导致进程（以及内置服务）不退出，这里挂上多层兜底。
+        ShutdownGuard.Attach(window);
+
+        // 退出前先优雅停止内置服务（Kestrel 收尾、端口由服务自己释放），
+        // 服务没启动过或已停止时 StopAsync 直接返回。
+        ShutdownGuard.SetCleanup(() =>
+            Services.GetService<ASPNETCoreServer>()?.StopAsync() ?? Task.CompletedTask);
+
         // Linux(X11/XWayland) 上 Uno 6.7 把标题写进 latin-1 的 WM_NAME，中文会变成
         // "æœ¬å­..." 这种乱码（Windows 头正常，因为那边标题是 UTF-16）。这里再补一份
         // UTF-8 的 _NET_WM_NAME 让窗口管理器优先采用，详见 Desktop/Interop/X11WindowTitle.cs。
