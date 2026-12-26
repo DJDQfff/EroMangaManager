@@ -19,9 +19,14 @@ public partial class RemoteMangaViewModel(MangaAPIClient _client) : ObservableOb
         await UpdateSelectedGroupRandomManga();
     }
 
+    // 切换分组的唯一刷新入口：先更新数量/页数，再刷新列表
     async partial void OnSelectedGroupChanged(MangasGroupDTO value)
     {
-        await UpdateMangaCountPageAmount(SelectedGroup);
+        // Groups 重建时选中项会被清空，这里跳过
+        if (value is null)
+            return;
+        await UpdateMangaCountPageAmount(value);
+        await FillRandomMangas(value);
     }
 
     private void AddManga_SetCoverUri(Manga manga)
@@ -153,14 +158,20 @@ public partial class RemoteMangaViewModel(MangaAPIClient _client) : ObservableOb
     {
         if (SelectedGroup is null) return;
         await UpdateMangaCount(SelectedGroup);
+        await FillRandomMangas(SelectedGroup);
+    }
+
+    /// <summary>用 group.Count 随机填充 Mangas，调用前需保证 Count 已是最新</summary>
+    private async Task FillRandomMangas(MangasGroupDTO group)
+    {
         Mangas.Clear();
         for (var i = 0; i < DisplayAmount; i++)
         {
             var random =
-                SelectedGroup.Count < DisplayAmount
+                group.Count < DisplayAmount
                     ? 0
-                    : Random.Shared.Next(SelectedGroup.Count - 1);
-            var mangas = await _client.GetSequenceMangasAsync(SelectedGroup.Guid, random, 1);
+                    : Random.Shared.Next(group.Count - 1);
+            var mangas = await _client.GetSequenceMangasAsync(group.Guid, random, 1);
 
             var manga = mangas!.First();
             AddManga_SetCoverUri(manga);

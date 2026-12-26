@@ -32,8 +32,7 @@
                     x:Name="combobox"
                     DisplayMemberPath="Name"
                     ItemsSource="{x:Bind ViewModel.Groups, Mode=OneWay}"
-                    SelectedItem="{x:Bind ViewModel.SelectedGroup, Mode=TwoWay}"
-                    SelectionChanged="{x:Bind ViewModel.UpdateSelectedGroupRandomManga}" />
+                    SelectedItem="{x:Bind ViewModel.SelectedGroup, Mode=TwoWay}" />
             </CommandBar.Content>
             <CommandBar.PrimaryCommands>
                 <AppBarElementContainer>
