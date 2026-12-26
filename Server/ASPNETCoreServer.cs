@@ -27,6 +27,9 @@ public class ASPNETCoreServer(
     private readonly HashSet<string> _loggedMangaGuids = [];
     private readonly Lock _logLock = new();
 
+    /// <summary>guid 查找表，跟随 collectionVM 的内存集合自动重建</summary>
+    private readonly MangaGuidIndex _guidIndex = new(collectionVM);
+
     // ───────── 展示属性 ─────────
     public string Ip { get; private set; } = GetLocalIP();
     public int Port { get; set; } = 12965; // 默认值，启动后可由实际值覆盖
@@ -387,7 +390,7 @@ public class ASPNETCoreServer(
             "/folders/{guid}",
             (string guid) =>
             {
-                var folder = collectionVM.MangasGroups.FirstOrDefault(x => x.Guid == guid);
+                var folder = _guidIndex.FindGroup(guid);
                 return folder != null ? Results.Ok(new MangasGroupDTO(folder)) : Results.NotFound();
             }
         );
@@ -395,7 +398,7 @@ public class ASPNETCoreServer(
             "/folders/{guid}/count",
             (string guid) =>
             {
-                var group = collectionVM.MangasGroups.FirstOrDefault(x => x.Guid == guid);
+                var group = _guidIndex.FindGroup(guid);
                 return group is null ? Results.NotFound() : Results.Ok(group.Count);
             }
         );
@@ -403,7 +406,7 @@ public class ASPNETCoreServer(
             "/folders/{guid}/{index}/{amount}",
             async (string guid, int index, int amount, HttpContext context) =>
             {
-                var group = collectionVM.MangasGroups.FirstOrDefault(x => x.Guid == guid);
+                var group = _guidIndex.FindGroup(guid);
                 if (group != null)
                 {
                     var mangas = group.Mangas.Skip(index).Take(amount).ToList();
@@ -424,7 +427,7 @@ public class ASPNETCoreServer(
             "/folders/{guid}/random/{amount}",
             async (string guid, int amount, HttpContext context, CancellationToken ct) =>
             {
-                var group = collectionVM.MangasGroups.FirstOrDefault(x => x.Guid == guid);
+                var group = _guidIndex.FindGroup(guid);
                 if (group is null)
                     return Results.NotFound();
 
@@ -454,7 +457,7 @@ public class ASPNETCoreServer(
             "/mangas/{guid}",
             (string guid, HttpContext context) =>
             {
-                var manga = collectionVM.MangaList.FirstOrDefault(x => x.Guid == guid);
+                var manga = _guidIndex.FindManga(guid);
                 if (manga is null)
                     return Results.NotFound();
 
@@ -497,7 +500,7 @@ public class ASPNETCoreServer(
             "downloads/{guid}",
             async (string guid, HttpContext context) =>
             {
-                var manga = collectionVM.MangaList.FirstOrDefault(x => x.Guid == guid);
+                var manga = _guidIndex.FindManga(guid);
                 if (manga is not null)
                     LogManga(context, manga);
 
@@ -582,7 +585,7 @@ public class ASPNETCoreServer(
             "/covers/file/{guid}",
             async (string guid, HttpContext httpContext) =>
             {
-                var file = collectionVM.MangaList.Single(x => x.Guid == guid);
+                var file = _guidIndex.GetManga(guid);
 
                 LogManga(httpContext, file);
                 await CallCoverSetterSingleWork.Invoke(file);
@@ -595,7 +598,7 @@ public class ASPNETCoreServer(
             "/covers/base64/{guid}",
             async (string guid, HttpContext context) =>
             {
-                var file = collectionVM.MangaList.Single(x => x.Guid == guid);
+                var file = _guidIndex.GetManga(guid);
                 LogManga(context, file);
                 await CallCoverSetterSingleWork.Invoke(file);
                 var cover = file?.CoverUri;
@@ -610,7 +613,7 @@ public class ASPNETCoreServer(
             "/mangas/{guid}",
             async (string guid) =>
             {
-                var manga = collectionVM.MangaList.SingleOrDefault(x => x.Guid == guid);
+                var manga = _guidIndex.FindManga(guid);
                 if (manga is null)
                     return Results.NotFound();
 
