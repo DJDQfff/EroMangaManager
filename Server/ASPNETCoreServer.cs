@@ -47,6 +47,12 @@ public class ASPNETCoreServer(
     public event Func<Manga, Task<bool>> EventDeleteMang = null!;
     public event Func<Manga, Task> CallCoverSetterSingleWork = null!;
 
+    /// <summary>
+    /// 只加载展示信息（文件大小、章节、图片数），不碰封面。列表接口返回前必须走这条，
+    /// 否则客户端拿到的是全 0 的卡片（封面由 <see cref="CallCoverSetterSingleWork"/> 后台预热）。
+    /// </summary>
+    public event Func<Manga, Task> CallMangaInfoLoad = null!;
+
     // ───────── 封面后台预热 ─────────
     /// <summary>预热并发上限：与原来的并行预热一致，别把宿主线程队列和磁盘同时压满</summary>
     private const int CoverPrewarmConcurrency = 4;
@@ -425,6 +431,26 @@ public class ASPNETCoreServer(
     }
 
     /// <summary>
+    /// 返回列表前补齐展示信息（大小/章节/图片数）。
+    /// </summary>
+    /// <remarks>
+    /// 只做文件与压缩包条目的统计，不生成封面，所以比封面预热便宜得多；
+    /// 并发上限与预热一致，避免一次请求把磁盘打满。
+    /// </remarks>
+    private async Task LoadMangaInfosAsync(IReadOnlyList<Manga> mangas)
+    {
+        var loader = CallMangaInfoLoad;
+        if (mangas.Count == 0 || loader is null)
+            return;
+
+        await Parallel.ForEachAsync(
+            mangas,
+            new ParallelOptions { MaxDegreeOfParallelism = CoverPrewarmConcurrency },
+            async (manga, _) => await loader.Invoke(manga)
+        );
+    }
+
+    /// <summary>
     /// 确保某个本子的封面已生成。同一个本子同时只跑一份生成任务：
     /// 后台预热正在生成时又来了 <c>/covers/file</c>，后来者直接等同一份任务，不会并发生成同一个封面文件。
     /// </summary>
@@ -607,7 +633,7 @@ public class ASPNETCoreServer(
         );
         _ = app.MapGet(
             "/folders/{guid}/{index}/{amount}",
-            (string guid, int index, int amount, HttpContext context) =>
+            async (string guid, int index, int amount, HttpContext context) =>
             {
                 var group = _guidIndex.FindGroup(guid);
                 if (group is null)
@@ -618,6 +644,9 @@ public class ASPNETCoreServer(
                 foreach (var manga in mangas)
                     LogManga(context, manga);
 
+                // 大小/章节/图片数必须在序列化前补齐，否则客户端卡片永远显示 0
+                await LoadMangaInfosAsync(mangas);
+
                 // 封面交给后台预热，列表立刻返回；客户端随后请求 /covers/file 一般已命中文件
                 QueueCoverPrewarm(mangas);
                 return Results.Ok(mangas);
@@ -625,7 +654,7 @@ public class ASPNETCoreServer(
         );
         _ = app.MapGet(
             "/folders/{guid}/random/{amount}",
-            (string guid, int amount, HttpContext context) =>
+            async (string guid, int amount, HttpContext context) =>
             {
                 var group = _guidIndex.FindGroup(guid);
                 if (group is null)
@@ -639,6 +668,7 @@ public class ASPNETCoreServer(
                 foreach (var manga in mangas)
                     LogManga(context, manga);
 
+                await LoadMangaInfosAsync(mangas);
                 QueueCoverPrewarm(mangas);
                 return Results.Ok(
                     new RandomMangasDTO

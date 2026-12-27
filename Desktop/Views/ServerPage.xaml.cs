@@ -49,6 +49,22 @@ public sealed partial class ServerPage : Page
                     await tcs.Task;
                 };
 
+                // 列表接口返回前只补展示信息（大小/章节/图片数），不生成封面
+                ServerViewmodel.CallMangaInfoLoad += async manga =>
+                {
+                    var tcs = new TaskCompletionSource();
+                    var queued = this.DispatcherQueue.TryEnqueue(() =>
+                    {
+                        _ = App
+                            .Services.GetRequiredService<CoverSetter>()
+                            .SingleLoadWork(manga, false, true)
+                            .ContinueWith(_ => tcs.TrySetResult());
+                    });
+                    if (!queued)
+                        tcs.TrySetResult();
+                    await tcs.Task;
+                };
+
                 // 日志元素有两种：已经发出去的 Manga（显示成详情卡片）和 LogEntry（文字行）
                 ServerViewmodel.AddLog += entry =>
                     this.DispatcherQueue.TryEnqueue(() => ServerViewmodel.Logs.Add(entry));
