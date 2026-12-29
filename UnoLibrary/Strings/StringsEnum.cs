@@ -5,6 +5,8 @@ public enum StringsEnum
 {
     Setting,
     DeleteModeDisabled,
+    TrashUnsupported,
+    TrashMissingLibrary,
     Method3,
     Method4,
     UsageLong,

@@ -213,6 +213,12 @@
   <data name="DeleteModeDisabled" xml:space="preserve">
     <value>Delete mode disabled: items are always moved to the system recycle bin</value>
   </data>
+  <data name="TrashUnsupported" xml:space="preserve">
+    <value>The system recycle bin is not supported, so deletion is unavailable</value>
+  </data>
+  <data name="TrashMissingLibrary" xml:space="preserve">
+    <value>The system recycle bin is not supported: missing {0} (please install glib2)</value>
+  </data>
   <data name="Description" xml:space="preserve">
     <value>This is a manga manager to manage and read your comics in zip format. The internal images must be in jpg, png, and webp formats</value>
   </data>

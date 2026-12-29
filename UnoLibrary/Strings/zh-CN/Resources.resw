@@ -213,6 +213,12 @@
   <data name="DeleteModeDisabled" xml:space="preserve">
     <value>删除模式已禁用：删除时统一移动到系统回收站</value>
   </data>
+  <data name="TrashUnsupported" xml:space="preserve">
+    <value>当前系统不支持回收站，删除将无法执行</value>
+  </data>
+  <data name="TrashMissingLibrary" xml:space="preserve">
+    <value>当前系统不支持回收站：缺少 {0}（请安装 glib2）</value>
+  </data>
   <data name="Description" xml:space="preserve">
     <value>这是一个漫画管理器，用于管理及阅读你的以zip形式保存的漫画。内部图片要求为jpg、png、webp格式</value>
   </data>

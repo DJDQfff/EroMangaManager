@@ -550,6 +550,16 @@ public class MangaIO
     }
 
     /// <summary>
+    /// 当前平台是否支持把文件移入系统回收站。
+    /// </summary>
+    public virtual bool SupportsTrash => false;
+
+    /// <summary>
+    /// 回收站不可用时缺少的本地依赖名；无法判断或依赖存在时返回 null。
+    /// </summary>
+    public virtual string? TrashMissingLibrary => null;
+
+    /// <summary>
     /// 删除
     /// </summary>
     /// <param name="manga"></param>

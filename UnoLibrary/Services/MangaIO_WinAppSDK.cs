@@ -7,6 +7,8 @@
 /// </summary>
 public class MangaIO_WinAppSDK(CoverHelper coverHelper) : MangaIO
 {
+    public override bool SupportsTrash => true;
+
     public override async Task<string> GetCoverFile(Manga manga)
     {
         try

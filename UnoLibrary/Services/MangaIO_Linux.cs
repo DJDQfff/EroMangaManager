@@ -10,6 +10,25 @@ public class MangaIO_Linux(CoverHelper coverHelper) : MangaIO
 {
     private const string GioLibrary = "libgio-2.0.so.0";
 
+    public override bool SupportsTrash => IsGioAvailable();
+
+    public override string? TrashMissingLibrary => IsGioAvailable() ? null : GioLibrary;
+
+    private static bool IsGioAvailable()
+    {
+        try
+        {
+            if (!NativeLibrary.TryLoad(GioLibrary, out var handle))
+                return false;
+            NativeLibrary.Free(handle);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public override async Task<string> GetCoverFile(Manga manga)
     {
         try

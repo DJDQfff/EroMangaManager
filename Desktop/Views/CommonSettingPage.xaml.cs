@@ -24,10 +24,33 @@ public sealed partial class CommonSettingPage : Page
     /// <summary>
     /// 一般设置页面
     /// </summary>
-    public CommonSettingPage(SettingViewModel settingViewModel, ContentDialogCreater creater)
+    public CommonSettingPage(
+        SettingViewModel settingViewModel,
+        ContentDialogCreater creater,
+        MangaIO mangaIO
+    )
     {
         InitializeComponent();
         ViewModel = settingViewModel;
         ManageMangaOpenWay3Setting.ContentDialogCreater = creater;
+        DeleteModeCard.Description = GetDeleteModeDescription(mangaIO);
+    }
+
+    private static string GetDeleteModeDescription(MangaIO mangaIO)
+    {
+        var loader = StringsExtension.ResourceLoader;
+
+        if (mangaIO.SupportsTrash)
+            return loader.GetString(nameof(StringsEnum.DeleteModeDisabled)) ?? string.Empty;
+
+        var missingLibrary = mangaIO.TrashMissingLibrary;
+        if (!string.IsNullOrEmpty(missingLibrary))
+        {
+            var format = loader.GetString(nameof(StringsEnum.TrashMissingLibrary));
+            if (!string.IsNullOrEmpty(format))
+                return string.Format(format, missingLibrary);
+        }
+
+        return loader.GetString(nameof(StringsEnum.TrashUnsupported)) ?? string.Empty;
     }
 }
