@@ -16,6 +16,15 @@ public partial class App : Application
     /// <summary> 根窗口（OnLaunched 里创建，DI 里注入的 Window 也指向它） </summary>
     public static Window? RootWindow { get; private set; }
 
+#if DEBUG
+    /// <summary>
+    /// Debug 构建的测试漫画目录：只在启动扫描和书架默认选中时使用，
+    /// 不登记进数据库，也不写入 AppConfig.ini。
+    /// </summary>
+    public static string TestMangaFolder { get; } =
+        OperatingSystem.IsWindows() ? "D:/test" : "/mnt/Storage/test";
+#endif
+
     /// <summary>
     /// Initializes the singleton application object.  This is the first line of authored code
     /// executed, and as such is the logical equivalent of main() or WinMain().
@@ -277,12 +286,16 @@ public partial class App : Application
 
         X11WindowTitle.Apply(window, title);
 
+        // 扫描文件夹统一以数据库为准；Debug 只额外把测试目录插到最前面，
+        // 方便开发时先看到测试内容，不改变配置、数据库和 AppData 的位置。
+        var folders = Services
+            .GetRequiredService<DatabaseController>()
+            .MangaFolder_GetAllPaths()
+            .ToList();
 #if DEBUG
-        // net10.0-desktop 是跨平台 TFM，同一 DLL 要跑在 Windows/Linux 上，
-        // 编译期不确定运行平台（无 WINDOWS/LINUX 符号），因此用运行时检测区分测试目录。
-        string[] folders = OperatingSystem.IsWindows() ? ["D:/test"] : ["/mnt/Storage/test"];
-#else
-        var folders = Services.GetRequiredService<DatabaseController>().MangaFolder_GetAllPaths();
+        // 测试目录放最前：先移除再插入，数据库里若已登记同一路径也不会出现两个分组。
+        folders.RemoveAll(x => x == TestMangaFolder);
+        folders.Insert(0, TestMangaFolder);
 #endif
         var factory = Services.GetRequiredService<MangaFactory>();
         factory.GetAllFolders(folders);

@@ -29,6 +29,24 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
     /// <summary>当前选中的 group（仅用于 ComboBox 显示/切换）</summary>
     private MangasGroup? _currentGroup;
 
+    /// <summary>
+    /// ComboBox 选中项与 AppConfig.General.DefaultBookcaseFolder 的映射。
+    /// 不直接绑配置，是为了在 Debug 下拦住测试目录的回写：测试目录只是运行时多出来的分组，
+    /// 选中它不能改动 AppConfig.ini；Release 下行为与直接绑配置一致。
+    /// </summary>
+    public string? SelectedFolderPath
+    {
+        get => settingViewModel.AppConfig.General.DefaultBookcaseFolder;
+        set
+        {
+#if DEBUG
+            if (value == App.TestMangaFolder)
+                return;
+#endif
+            settingViewModel.AppConfig.General.DefaultBookcaseFolder = value!;
+        }
+    }
+
     public Bookcase(
         SettingViewModel _settingViewModel,
         MangaOperationViewModel _mangaOperationViewModel,
@@ -129,6 +147,19 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
             UpdateHintVisibility();
             return;
         }
+
+#if DEBUG
+        // Debug 下默认打开测试目录（App.OnLaunched 把它插在扫描列表最前）。
+        // 它只存在于内存分组里，下面的选中回写会把它挡掉，不会写进 AppConfig.ini。
+        var testGroup = ObservableCollectionVM.MangasGroups.FirstOrDefault(x =>
+            x.FolderPath == App.TestMangaFolder
+        );
+        if (testGroup is not null)
+        {
+            await SwitchToGroup(testGroup);
+            return;
+        }
+#endif
 
         string? path = settingViewModel.AppConfig.General.DefaultBookcaseFolder;
         var group = string.IsNullOrWhiteSpace(path)
