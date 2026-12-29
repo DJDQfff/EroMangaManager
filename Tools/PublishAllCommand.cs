@@ -56,7 +56,7 @@ public class DotnetMakePackages
 
         publishversionfolder = Path.Combine(rootPath , "publish", version);
         Directory.CreateDirectory(publishversionfolder);
-        Files.Add(Path.Combine(rootPath, "DJDQfff_certificate.cer"));
+        Files.Add(Path.Combine(rootPath, "Windows_certificate.cer"));
     }
 
     public void BuildMsix()

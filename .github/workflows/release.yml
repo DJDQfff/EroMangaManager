@@ -111,10 +111,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $tag = "${{ github.ref_name }}"
+          $arch = $platform.ToLower()
           if ($tag -match '^v(.+)$') {
-              $newName = "EroMangaManager-Desktop-WinApp-$($matches[1])-$platform.msix"
+              $newName = "Windows-$($matches[1])-$arch.msix"
           } else {
-              $newName = "EroMangaManager-Desktop-WinApp-$platform.msix"
+              $newName = "Windows-$arch.msix"
           }
           Rename-Item $target $newName
           Write-Host "✅ 已签名并重命名: $newName"
@@ -163,9 +164,9 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           if ($tag -match '^v(.+)$') {
-              $bundle = "publish/EroMangaManager-Desktop-WinApp-$($matches[1])-x64-x86-ARM64.msixbundle"
+              $bundle = "publish/Windows-$($matches[1])-x64-arm64-x86.msixbundle"
           } else {
-              $bundle = "publish/EroMangaManager-Desktop-WinApp-x64-x86-ARM64.msixbundle"
+              $bundle = "publish/Windows-x64-arm64-x86.msixbundle"
           }
           New-Item -ItemType Directory -Force -Path "publish" | Out-Null
           & "${{ steps.find-tools.outputs.makeappx }}" bundle /o /d "./all-msix" /p $bundle
@@ -178,9 +179,9 @@ jobs:
           [IO.File]::WriteAllBytes("$env:GITHUB_WORKSPACE\signing-cert.pfx", [Convert]::FromBase64String("${{ secrets.CERTIFICATE_PFX }}"))
           $tag = "${{ github.ref_name }}"
           if ($tag -match '^v(.+)$') {
-              $bundle = "publish/EroMangaManager-Desktop-WinApp-$($matches[1])-x64-x86-ARM64.msixbundle"
+              $bundle = "publish/Windows-$($matches[1])-x64-arm64-x86.msixbundle"
           } else {
-              $bundle = "publish/EroMangaManager-Desktop-WinApp-x64-x86-ARM64.msixbundle"
+              $bundle = "publish/Windows-x64-arm64-x86.msixbundle"
           }
           & "${{ steps.find-tools.outputs.signtool }}" sign /fd SHA256 /a `
             /f "$env:GITHUB_WORKSPACE\signing-cert.pfx" `
@@ -233,9 +234,9 @@ jobs:
         run: |
           REF="${{ github.ref_name }}"
           if [[ "$REF" =~ ^v(.+)$ ]]; then
-              NAME="EroMangaManager-Desktop-${BASH_REMATCH[1]}-${{ matrix.rid }}.tar.gz"
+              NAME="Linux-${BASH_REMATCH[1]}-${{ matrix.arch }}.tar.gz"
           else
-              NAME="EroMangaManager-Desktop-${{ matrix.rid }}.tar.gz"
+              NAME="Linux-${{ matrix.arch }}.tar.gz"
           fi
           tar -czf "publish/${NAME}" -C "publish/${{ matrix.rid }}" .
           echo "✅ 打包完成: ${NAME}"
@@ -292,9 +293,9 @@ jobs:
           if (-not $apk) { Write-Error "❌ 未生成签名 APK"; exit 1 }
           $tag = "${{ github.ref_name }}"
           if ($tag -match '^v(.+)$') {
-              $newName = "EroMangaManager-Client-Android-$($matches[1])-${{ matrix.arch.suffix }}-Signed.apk"
+              $newName = "AndroidClient-$($matches[1])-${{ matrix.arch.suffix }}-signed.apk"
           } else {
-              $newName = "EroMangaManager-Client-Android-${{ matrix.arch.suffix }}-Signed.apk"
+              $newName = "AndroidClient-${{ matrix.arch.suffix }}-signed.apk"
           }
           Rename-Item $apk.FullName $newName
           Write-Host "✅ 生成: $newName"
@@ -358,13 +359,13 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            android-apk-*/*-Signed.apk
+            android-apk-*/*.apk
             msix-x64/*.msix
             msix-x86/*.msix
             msix-ARM64/*.msix
             msixbundle/*.msixbundle
             desktop-tar-*/*.tar.gz
-            DJDQfff_certificate.cer
+            Windows_certificate.cer
           name: ${{ github.ref_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

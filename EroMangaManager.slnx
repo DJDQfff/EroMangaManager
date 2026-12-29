@@ -12,7 +12,7 @@
         <File Path="global.json"/>
         <File Path="README.md"/>
         <File Path="TODO.md"/>
-        <File Path="DJDQfff_certificate.cer"/>
+        <File Path="Windows_certificate.cer"/>
     </Folder>
     <Project Path="Client/Client.csproj"/>
     <Project Path="Core/Core.csproj"/>
