@@ -17,7 +17,7 @@ env:
   WindowsTargetFramework: net10.0-windows10.0.26100
 
 jobs:
-  # Uno/Skia 桌面目标（net10.0-desktop），四个平台各编一次，只验证能编过。
+  # Uno/Skia 桌面目标（net10.0-desktop），仅 Linux 两个架构各编一次，只验证能编过。
   # 用原生架构的 runner 而不是 -r 交叉编译：UnoLibrary 里带了 android/browserwasm 目标，
   # 传 -r 会让它们的 Mono 运行时包参与还原（Microsoft.NETCore.App.Runtime.Mono.<rid>
   # 在 .NET 10 上没有对应版本，直接 NU1102），所以按 runner 架构编译才可靠。
@@ -28,8 +28,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os_label: win,   arch: x64,   runner: windows-latest }
-          - { os_label: win,   arch: arm64, runner: windows-11-arm }
           - { os_label: linux, arch: x64,   runner: ubuntu-latest }
           - { os_label: linux, arch: arm64, runner: ubuntu-24.04-arm }
 
@@ -51,7 +49,7 @@ jobs:
           -p:UnoDesktopOnly=true
 
   # Windows 头（WinAppSDK）编译校验。release.yml 打包 MSIX 时走的就是这条链路，
-  # 但本地默认只编 net10.0-desktop，WinUI 专属的 XAML 错误只能在这里提前发现。
+  # 确保 Windows 目标下的 WinUI XAML 错误能提前发现。
   build-winui-head:
     name: 编译 Windows 头 (win-x64)
     runs-on: windows-latest

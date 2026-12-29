@@ -203,8 +203,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os_label: win,   arch: x64,   rid: win-x64,   runner: windows-latest }
-          - { os_label: win,   arch: arm64, rid: win-arm64, runner: windows-11-arm }
           - { os_label: linux, arch: x64,   rid: linux-x64, runner: ubuntu-latest }
           - { os_label: linux, arch: arm64, rid: linux-arm64, runner: ubuntu-24.04-arm }
     steps:
@@ -230,22 +228,7 @@ jobs:
           -p:UnoDesktopOnly=true
           -o ./publish/${{ matrix.rid }}
 
-      - name: 打包 tar.gz（${{ matrix.rid }}，Windows）
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $ref = "${{ github.ref_name }}"
-          if ($ref -match '^v(.+)$') {
-              $name = "EroMangaManager-Desktop-$($matches[1])-${{ matrix.rid }}.tar.gz"
-          } else {
-              $name = "EroMangaManager-Desktop-${{ matrix.rid }}.tar.gz"
-          }
-          tar -czf "publish/$name" -C "publish/${{ matrix.rid }}" .
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Host "✅ 打包完成: $name"
-
-      - name: 打包 tar.gz（${{ matrix.rid }}，Linux）
-        if: runner.os != 'Windows'
+      - name: 打包 tar.gz（${{ matrix.rid }}）
         shell: bash
         run: |
           REF="${{ github.ref_name }}"
