@@ -9,9 +9,13 @@
         <!-- 在 Linux 上构建时，Rider 不会像命令行那样自动过滤掉不支持的平台（如 Windows 的 WinAppSDK 目标）。
         因此会报错 UNOB0014，提示"在 macOS 或 Linux 上构建不受支持"。-->
         <!-- 1. 基础列表：所有平台都支持的通用目标 net10.0-browserwasm在rider上会导致便是失败及rider自身混乱-->
-        <TargetFrameworks>net10.0-android;net10.0-browserwasm;net10.0-desktop</TargetFrameworks>
-        <!-- 2. 仅在 Windows 上追加 Windows 目标 -->
-        <TargetFrameworks Condition=" $([MSBuild]::IsOSPlatform('windows')) ">$(TargetFrameworks);net10.0-windows10.0.26100</TargetFrameworks>
+        <TargetFrameworks>net10.0-android;net10.0-browserwasm</TargetFrameworks>
+        <!-- 2. 桌面目标按系统区分，必须与 UnoLibrary / Desktop 保持一致：
+              Windows 只保留 WinAppSDK（net10.0-windows10.0.26100），非 Windows 才走 Skia desktop。
+              UnoLibrary 在 Windows 上已不再提供 net10.0-desktop，这里多留一个就会在 restore 阶段
+              报 NU1201（-f 只影响 build/publish，不影响全 TFM 的还原求值）。 -->
+        <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.26100</TargetFrameworks>
+        <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-desktop</TargetFrameworks>
         <!-- 3. 仅在非 Linux（即 Windows/macOS）上追加 iOS 目标 -->
         <TargetFrameworks Condition=" !$([MSBuild]::IsOSPlatform('linux')) ">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
 

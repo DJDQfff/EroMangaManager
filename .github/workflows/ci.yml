@@ -81,3 +81,43 @@ jobs:
             "/p:Platform=x64" `
             "/p:TargetFramework=$env:WindowsTargetFramework"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  # Client 头（移动端 / MSIX）在 Windows 上的还原与编译校验。
+  # 存在的意义：Client 的 TFM 列表里同时有 android / browserwasm / windows / ios，
+  # 只要其中任何一个在 UnoLibrary 里没有对应目标，restore 就会整片失败（NU1201）——
+  # 而这种情况原先只会在打 tag 发版时才炸出来（v2026.12.29 的 build-android 就是这么挂的）。
+  # 注意：还原必须走全 TFM（不加 -f / -p:UnoDesktopOnly），否则测不到这个不兼容。
+  build-client-winui-head:
+    name: 编译 Client Windows 头 (win-x64)
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 设置 MSBuild
+        uses: microsoft/setup-msbuild@v1.3.1
+
+      - name: 安装 android 工作负载
+        # Client 的 android 目标参与还原，没有工作负载会 NETSDK1147。
+        # 与 release.yml 的 build-android 保持一致（同一条还原路径已验证可用）。
+        run: dotnet workload install android
+
+      - name: 还原依赖（全 TFM，故意不收窄）
+        run: dotnet restore Client/Client.csproj -p:Configuration=$env:Configuration
+
+      - name: 编译 net10.0-windows（Client 的 WinUI XAML 在这里被真正编译）
+        shell: pwsh
+        run: |
+          & msbuild Client/Client.csproj `
+            "/t:Build" `
+            "/p:Configuration=$env:Configuration" `
+            "/p:Platform=x64" `
+            "/p:TargetFramework=$env:WindowsTargetFramework"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

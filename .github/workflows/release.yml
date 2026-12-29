@@ -249,6 +249,9 @@ jobs:
   build-android:
     runs-on: windows-latest
     strategy:
+      # 一个 ABI 挂了不要顺带把另一个取消掉，否则日志里只剩「The operation was canceled」，
+      # 看不出 armeabi-v7a 到底自己有没有问题。
+      fail-fast: false
       matrix:
         arch:
           - { rid: android-arm64, suffix: arm64-v8a }
