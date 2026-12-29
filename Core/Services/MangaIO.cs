@@ -366,7 +366,7 @@ public class MangaIO
                 // 中途失败要清掉残缺目标目录，否则重试会直接撞上「目标已存在」
                 try
                 {
-                    DeleteFolderFromPath(targetRoot);
+                    Directory.Delete(targetRoot, recursive: true);
                 }
                 catch (Exception ex)
                 {
@@ -376,7 +376,7 @@ public class MangaIO
                 throw;
             }
 
-            DeleteFolderFromPath(sourceRoot);
+            Directory.Delete(sourceRoot, recursive: true);
         }
 
         return newpath;
@@ -459,15 +459,8 @@ public class MangaIO
     }
 
     /// <summary>
-    /// 删除目录。默认永久删除；平台实现可重写（如 Windows 上进回收站更友好）。
-    /// 跨盘移动最后一步删源目录走这里，而不是直接 Directory.Delete。
-    /// </summary>
-    protected virtual void DeleteFolderFromPath(string path) =>
-        Directory.Delete(path, recursive: true);
-
-    /// <summary>
     /// 递归把 source 内的子目录和文件复制到已存在的 dest 下。跨卷安全。
-    /// 这里只用 Copy 不用 Move：Move 跨卷时会隐式删除源文件，源目录统一交给 DeleteFolderFromPath 删除。
+    /// 这里只用 Copy 不用 Move：Move 跨卷时会隐式删除源文件，源目录统一由调用方删除。
     /// </summary>
     private static void CopyDirectoryByFiles(string source, string dest)
     {

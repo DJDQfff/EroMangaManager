@@ -48,7 +48,13 @@ public partial class App : Application
                             services.AddTransient<ZipEntryHelper>();
                             services.AddTransient<MangaStreamProvider>();
                             services.AddTransient<Exporter>();
-                            services.AddTransient<MangaIO, MangaIO_WinAppSDK>();
+                            services.AddTransient<MangaIO_WinAppSDK>();
+                            services.AddTransient<MangaIO_Linux>();
+                            services.AddTransient<MangaIO>(sp =>
+                                OperatingSystem.IsLinux()
+                                    ? sp.GetRequiredService<MangaIO_Linux>()
+                                    : sp.GetRequiredService<MangaIO_WinAppSDK>()
+                            );
                             services.AddSingleton<CoverSetter>();
                             services.AddSingleton<ObservableCollectionVM>();
                             services.AddTransient<ISettingFilePath, WinUISetting>();

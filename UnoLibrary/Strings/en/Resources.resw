@@ -211,7 +211,7 @@
     <value>Delete the source file</value>
   </data>
   <data name="DeleteModeDisabled" xml:space="preserve">
-    <value>Delete mode disabled: Win moves to Recycle Bin; Linux deletes directly</value>
+    <value>Delete mode disabled: items are always moved to the system recycle bin</value>
   </data>
   <data name="Description" xml:space="preserve">
     <value>This is a manga manager to manage and read your comics in zip format. The internal images must be in jpg, png, and webp formats</value>

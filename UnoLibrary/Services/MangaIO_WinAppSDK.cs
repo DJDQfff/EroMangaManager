@@ -1,5 +1,10 @@
 ﻿namespace UnoLibrary.Services;
 
+/// <summary>
+/// WinAppSDK 目标的 MangaIO 实现：删除交给 Windows.Storage，默认移入系统回收站。
+/// TODO: Windows 上运行 net10.0-desktop（Skia）时 Uno 的 Storage 删除等价于直接删除；
+/// 如果将来发布 Windows desktop 包，需要改用 Win32 IFileOperation 等方式实现回收站。
+/// </summary>
 public class MangaIO_WinAppSDK(CoverHelper coverHelper) : MangaIO
 {
     public override async Task<string> GetCoverFile(Manga manga)
@@ -45,22 +50,5 @@ public class MangaIO_WinAppSDK(CoverHelper coverHelper) : MangaIO
             }
                 break;
         }
-    }
-
-    /// <summary>
-    /// 用 StorageFolder 删除目录。Windows 上会进回收站（比 Directory.Delete 直接删更友好），
-    /// 且能绕开受限权限下 Win32 Directory.Delete 被挡的问题。
-    /// </summary>
-    protected override void DeleteFolderFromPath(string path)
-    {
-        StorageFolder
-            .GetFolderFromPathAsync(path)
-            .AsTask()
-            .GetAwaiter()
-            .GetResult()
-            .DeleteAsync(StorageDeleteOption.Default)
-            .AsTask()
-            .GetAwaiter()
-            .GetResult();
     }
 }
