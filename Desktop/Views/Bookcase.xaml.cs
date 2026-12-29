@@ -200,6 +200,8 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
 
         FilterVm.CurrentPage = page;
         FilterVm.RefreshDisplay();
+        // 新一页的数据替换不会重置内部 ScrollViewer 的偏移，这里显式回到顶部
+        Bookcase_GridView.ScrollToTop();
 
         UpdateHintVisibility();
 

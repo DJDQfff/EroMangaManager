@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using System.Collections.Generic;
 using System.IO;
 
@@ -76,6 +77,37 @@ public sealed partial class MangasGridView : UserControl
     {
         get => (MangaOperationViewModel)GetValue(MangaOperationViewModelProperty);
         set => SetValue(MangaOperationViewModelProperty, value);
+    }
+
+    /// <summary>
+    /// 把列表滚回顶部（翻页后调用）。
+    /// 真正承担滚动的是 GridView 内部模板里的 ScrollViewer：换掉 MangaSource 的项不会重置它的偏移，
+    /// 而 ListViewBase.ScrollIntoView(..., Leading) 在这种 GridView 上并不会改变偏移，
+    /// 所以这里直接取那个 ScrollViewer 把偏移置 0。
+    /// 数据替换后布局尚未跑完，先等这一轮 UI 回调结束再改；Uno 的列表不会在后续布局里把偏移写回去。
+    /// </summary>
+    public void ScrollToTop()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (FindScrollViewer(gridview) is { } scroller)
+                scroller.ChangeView(null, 0, null, true);
+        });
+    }
+
+    /// <summary>在 GridView 的可视树里找承载滚动的 ScrollViewer（模板里名为 ScrollViewer）</summary>
+    private static ScrollViewer? FindScrollViewer(DependencyObject root)
+    {
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is ScrollViewer scroller)
+                return scroller;
+            if (FindScrollViewer(child) is { } nested)
+                return nested;
+        }
+        return null;
     }
 
     private void Grid_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
