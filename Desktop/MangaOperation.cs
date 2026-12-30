@@ -65,7 +65,9 @@ public partial class MangaOperationViewModel(
         }
         catch (Exception)
         {
-            notifier.Notify($"{manga.Name}\r{StringsExtension.ResourceLoader.GetString(nameof(StringsEnum.OpenFailed))}");
+            notifier.NotifyFailure(
+                $"{manga.Name}\r{StringsExtension.ResourceLoader.GetString(nameof(StringsEnum.OpenFailed))}"
+            );
             return;
         }
 
@@ -168,9 +170,13 @@ public partial class MangaOperationViewModel(
         {
             notifier.NotifyAccessDenied(manga.Name);
         }
-        catch (System.IO.IOException)
+        catch (MangaNameConflictException ex)
         {
-            notifier.NotifyAccessDenied(manga.Name);
+            notifier.NotifyError($"目标已存在，拒绝覆盖：{ex.TargetPath}");
+        }
+        catch (System.IO.IOException ex)
+        {
+            notifier.NotifyError(ex.Message);
         }
     }
 
@@ -188,9 +194,13 @@ public partial class MangaOperationViewModel(
         {
             notifier.NotifyAccessDenied(manga.Name);
         }
-        catch (System.IO.IOException)
+        catch (MangaNameConflictException ex)
         {
-            notifier.NotifyAccessDenied(manga.Name);
+            notifier.NotifyError($"目标已存在，拒绝覆盖：{ex.TargetPath}");
+        }
+        catch (System.IO.IOException ex)
+        {
+            notifier.NotifyError(ex.Message);
         }
     }
 

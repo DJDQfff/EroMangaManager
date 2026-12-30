@@ -1,44 +1,42 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
 using Core.Interfaces;
-#if WINDOWS
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
-#endif
 
 namespace UnoLibrary.Services;
 
-public class Notifier : INotifier
+/// <summary>
+/// WinAppSDK 目标的通知器实现：交给 Windows 通知平台（AppNotificationManager）显示系统 Toast。
+/// </summary>
+public class Notifier_WinAppSDK : INotifier
 {
     public void Notify(string message, int durationInSeconds = 5)
     {
-        if (message == null) return;
-#if WINDOWS
+        if (message == null)
+            return;
         var appNotification = new AppNotificationBuilder().AddText(message).BuildNotification();
         AppNotificationManager.Default.Show(appNotification);
-#endif
     }
 
     public void NotifyAccessDenied(string message, int durationInSeconds = 5)
     {
-#if WINDOWS
-        Notify($"🚫🔒{message}🔒🚫");
-#endif
+        if (message == null)
+            return;
+        var denied = StringsExtension.ResourceLoader.GetString(nameof(StringsEnum.AccessDenied));
+        Notify($"🚫🔒{denied}：{message}🔒🚫", durationInSeconds);
     }
 
     public void NotifyError(string message, int durationInSeconds = 5)
     {
-        Notify($"🚨❌{message}❌🚨");
+        Notify($"🚨❌{message}❌🚨", durationInSeconds);
     }
 
     public void NotifyFailure(string message, int durationInSeconds = 5)
     {
-        Notify($"💥{message}💥");
+        Notify($"💥{message}💥", durationInSeconds);
     }
 
     public void NotifyWorkDone(string message, int durationInSeconds = 5)
     {
-        Notify($"🎉🎉{message}🎉🎉");
+        Notify($"🎉🎉{message}🎉🎉", durationInSeconds);
     }
 }

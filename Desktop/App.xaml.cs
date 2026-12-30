@@ -93,7 +93,11 @@ public partial class App : Application
                             services.AddTransient<FindSameMangaPage2>();
                             services.AddTransient<IrregularNameSearch>();
                             services.AddSingleton<ServerPage>();
-                            services.AddSingleton<INotifier, Notifier>();
+#if WINDOWS
+                            services.AddSingleton<INotifier, Notifier_WinAppSDK>();
+#else
+                            services.AddSingleton<INotifier, Notifier_Linux>();
+#endif
                             services.AddSingleton<MangaOperationViewModel>();
                             //services.AddTransient<SearchMangaViewModel>();
                             services.AddSingleton<SearchFilterViewModelFactory>();

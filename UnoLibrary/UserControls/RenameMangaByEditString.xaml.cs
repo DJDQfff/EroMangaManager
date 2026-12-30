@@ -104,9 +104,13 @@ public sealed partial class RenameMangaByEditString : UserControl
         {
             INotifier.NotifyAccessDenied(newname);
         }
-        catch (System.IO.IOException)
+        catch (MangaNameConflictException ex)
         {
-            INotifier.NotifyAccessDenied(newname);
+            INotifier.NotifyError($"目标已存在，拒绝覆盖：{ex.TargetPath}");
+        }
+        catch (System.IO.IOException ex)
+        {
+            INotifier.NotifyError(ex.Message);
         }
     }
 }

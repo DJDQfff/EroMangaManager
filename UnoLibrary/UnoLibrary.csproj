@@ -58,6 +58,21 @@
 
     </ItemGroup>
 
+    <!--
+      Notifier 的两个实现各自只在一个平台编译：
+        - Notifier_WinAppSDK 依赖 Windows App SDK 的 AppNotificationManager，仅 windows TFM 可用；
+        - Notifier_Linux 依赖 Tmds.DBus.Protocol，仅非 windows 目标编译并引用该包。
+    -->
+    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'windows'">
+        <Compile Remove="Services\Notifier_WinAppSDK.cs"/>
+    </ItemGroup>
+    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+        <Compile Remove="Services\Notifier_Linux.cs"/>
+    </ItemGroup>
+    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'windows'">
+        <PackageReference Include="Tmds.DBus.Protocol"/>
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\Core\Core.csproj"/>
         <ProjectReference Include="..\Database\Database.csproj"/>

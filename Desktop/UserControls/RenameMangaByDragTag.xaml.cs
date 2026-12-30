@@ -57,9 +57,13 @@ public sealed partial class RenameMangaByDragTag : UserControl
         {
             services.GetRequiredService<INotifier>().NotifyAccessDenied(manga.Name);
         }
-        catch (System.IO.IOException)
+        catch (MangaNameConflictException ex)
         {
-            services.GetRequiredService<INotifier>().NotifyAccessDenied(manga.Name);
+            services.GetRequiredService<INotifier>().NotifyError($"目标已存在，拒绝覆盖：{ex.TargetPath}");
+        }
+        catch (System.IO.IOException ex)
+        {
+            services.GetRequiredService<INotifier>().NotifyError(ex.Message);
         }
 
         NameChanged?.Invoke(manga);
