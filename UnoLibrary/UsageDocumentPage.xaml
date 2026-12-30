@@ -4,22 +4,65 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:uid="using:UnoLibrary.Strings"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
     mc:Ignorable="d">
-    <Grid>
-        <ScrollViewer>
-            <TextBlock
-                IsTextSelectionEnabled="False"
-                Text="{uid:Strings Uid=UsageLong}"
-                TextWrapping="Wrap" />
 
-            <!--<StackPanel Orientation="Vertical">
-                <usercontrols:QATextBlock Answer="{uid:Strings Uid=Answer_WhatISTheApp}" Question="{uid:Strings Uid=Question_WhatISTheApp}" />
-                <usercontrols:QATextBlock Answer="{uid:Strings Uid=Answer_SupportedType}" Question="{uid:Strings Uid=Question_SupportedType}" />
-                <usercontrols:QATextBlock Answer="{uid:Strings Uid=Answer_MangaLibrary}" Question="{uid:Strings Uid=Question_MangaLibrary}" />
-                <usercontrols:QATextBlock Answer="{uid:Strings Uid=Answer_Tag}" Question="{uid:Strings Uid=Question_Tag}" />
-            </StackPanel>-->
+    <Page.Resources>
+        <Style x:Key="UsageTitleTextBlockStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="UsageBodyTextBlockStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="LineHeight" Value="26" />
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </Page.Resources>
+
+    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <ScrollViewer
+            HorizontalScrollBarVisibility="Disabled"
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto">
+            <Grid Padding="24,20,24,32">
+                <Border
+                    MaxWidth="860"
+                    Padding="32,28"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    Background="{ThemeResource CardBackgroundFillColorDefault}"
+                    CornerRadius="8">
+                    <StackPanel>
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border
+                                Width="4"
+                                Height="26"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource SystemAccentColor}"
+                                CornerRadius="2" />
+                            <TextBlock
+                                x:Name="TitleTextBlock"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource UsageTitleTextBlockStyle}" />
+                        </Grid>
+
+                        <Border
+                            Height="1"
+                            Margin="0,18,0,20"
+                            Background="{ThemeResource SystemControlForegroundBaseLowBrush}" />
+
+                        <StackPanel x:Name="ParagraphPanel" Spacing="14" />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>
