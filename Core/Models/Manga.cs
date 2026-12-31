@@ -53,6 +53,7 @@ public closed partial class Manga : ObservableObject
     /// <summary>
     /// 章节。避免使用。每个含有图片的文件夹视为一个chapter。仅在快速统计章节量时使用，应使用chapters.Count属性
     /// </summary>
+    [Obsolete("请使用 Chapters.Count 获取章节数；ChapterAmount 仅用于临时统计，不要用于业务逻辑。")]
     [ObservableProperty]
     public partial int ChapterAmount { get; set; }
 

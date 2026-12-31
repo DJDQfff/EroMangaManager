@@ -681,4 +681,19 @@ If you have love, take it yourself, and if you don't like it, don't spray it.
   <data name="ViewStoreInBrowser" xml:space="preserve">
     <value>View store in browser</value>
   </data>
+  <data name="PageSize" xml:space="preserve">
+    <value>Items per page</value>
+  </data>
+  <data name="Sort" xml:space="preserve">
+    <value>Sort</value>
+  </data>
+  <data name="SortByChapterCount" xml:space="preserve">
+    <value>Chapters</value>
+  </data>
+  <data name="SortByFileSize" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="SortByImageAmount" xml:space="preserve">
+    <value>Images</value>
+  </data>
 </root>

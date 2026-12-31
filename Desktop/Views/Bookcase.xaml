@@ -33,7 +33,6 @@
                     AcceptsExpression="False"
                     LargeChange="10"
                     Minimum="1"
-                    IsEnabled="{x:Bind FilterVm.IsPaged, Mode=OneWay}"
                     Maximum="{x:Bind FilterVm.PageCount, Mode=OneWay}"
                     Value="{x:Bind FilterVm.CurrentPage, Mode=TwoWay}"
                     SmallChange="1"
@@ -50,23 +49,9 @@
             <AppBarButton AllowFocusOnInteraction="True" Icon="Filter" Label="{uid:Strings Uid=Filter}">
                 <AppBarButton.Flyout>
                     <Flyout x:Name="FilterFlyout">
-                        <ScrollViewer MaxHeight="520">
-                            <StackPanel Width="320" Spacing="10">
-                                <!-- ===== 显示模式 ===== -->
-                                <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=DisplayMode}" />
-                                <RadioButtons
-                                    x:Name="DisplayModeRadio"
-                                    MaxColumns="2"
-                                    SelectedIndex="1"
-                                    SelectionChanged="DisplayModeRadio_SelectionChanged">
-                                    <RadioButton Content="{uid:Strings Uid=All}" Tag="0" />
-                                    <RadioButton Content="{uid:Strings Uid=PagingPerPage}" Tag="1" />
-                                </RadioButtons>
-
-                                <MenuFlyoutSeparator />
-
-                                <!-- ===== 筛选条件 ===== -->
-                                <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=Filters}" />
+                        <StackPanel Width="320" Spacing="10">
+                            <!-- ===== 筛选条件 ===== -->
+                            <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=Filters}" />
 
                                 <!-- 名称 -->
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -203,7 +188,6 @@
                                         Content="{uid:Strings Uid=Clear}" />
                                 </Grid>
                             </StackPanel>
-                        </ScrollViewer>
                     </Flyout>
                 </AppBarButton.Flyout>
             </AppBarButton>
@@ -215,16 +199,103 @@
                 Label="{uid:Strings Uid=SwitchViewMode}"
                 Visibility="Visible">
                 <AppBarButton.Flyout>
-                    <MenuFlyout>
-                        <MenuFlyoutItem
-                            Command="{x:Bind ChangeMangaGridViewDataTemplateCommand}"
-                            CommandParameter="0"
-                            Text="{uid:Strings Uid=ThumanailViewMode}" />
-                        <MenuFlyoutItem
-                            Command="{x:Bind ChangeMangaGridViewDataTemplateCommand}"
-                            CommandParameter="1"
-                            Text="{uid:Strings Uid=TagsViewMode}" />
-                    </MenuFlyout>
+                    <Flyout x:Name="ViewModeFlyout">
+                        <StackPanel Width="320" Spacing="10">
+                            <!-- ===== 每页数量 ===== -->
+                            <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=PageSize}" />
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                                <ToggleButton
+                                    x:Name="PageSize20Button"
+                                    MinWidth="0"
+                                    HorizontalAlignment="Stretch"
+                                    Click="PageSizeButton_Click"
+                                    Content="20"
+                                    Tag="20" />
+                                <ToggleButton
+                                    x:Name="PageSize40Button"
+                                    Grid.Column="1"
+                                    MinWidth="0"
+                                    HorizontalAlignment="Stretch"
+                                    Click="PageSizeButton_Click"
+                                    Content="40"
+                                    Tag="40" />
+                                <ToggleButton
+                                    x:Name="PageSize60Button"
+                                    Grid.Column="2"
+                                    MinWidth="0"
+                                    HorizontalAlignment="Stretch"
+                                    Click="PageSizeButton_Click"
+                                    Content="60"
+                                    Tag="60" />
+                            </Grid>
+
+                            <MenuFlyoutSeparator />
+
+                            <!-- ===== 排序 ===== -->
+                            <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=Sort}" />
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                                <ToggleButton
+                                    x:Name="SortByChapterCountButton"
+                                    MinWidth="0"
+                                    HorizontalAlignment="Stretch"
+                                    Click="SortButton_Click"
+                                    Tag="ChapterCount">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock FontSize="14" Text="{uid:Strings Uid=SortByChapterCount}" />
+                                        <FontIcon
+                                            x:Name="SortByChapterCountArrow"
+                                            FontSize="12"
+                                            Glyph="&#xE70D;"
+                                            Visibility="Collapsed" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ToggleButton
+                                    x:Name="SortByFileSizeButton"
+                                    Grid.Column="1"
+                                    MinWidth="0"
+                                    HorizontalAlignment="Stretch"
+                                    Click="SortButton_Click"
+                                    Tag="FileSize">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock FontSize="14" Text="{uid:Strings Uid=SortByFileSize}" />
+                                        <FontIcon
+                                            x:Name="SortByFileSizeArrow"
+                                            FontSize="12"
+                                            Glyph="&#xE70D;"
+                                            Visibility="Collapsed" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ToggleButton
+                                    x:Name="SortByImageAmountButton"
+                                    Grid.Column="2"
+                                    MinWidth="0"
+                                    HorizontalAlignment="Stretch"
+                                    Click="SortButton_Click"
+                                    Tag="ImageAmount">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock FontSize="14" Text="{uid:Strings Uid=SortByImageAmount}" />
+                                        <FontIcon
+                                            x:Name="SortByImageAmountArrow"
+                                            FontSize="12"
+                                            Glyph="&#xE70D;"
+                                            Visibility="Collapsed" />
+                                    </StackPanel>
+                                </ToggleButton>
+                            </Grid>
+
+                            <MenuFlyoutSeparator />
+
+                            <!-- ===== 视图模板 ===== -->
+                            <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=SwitchViewMode}" />
+                            <RadioButtons
+                                x:Name="DataTemplateRadio"
+                                MaxColumns="2"
+                                SelectionChanged="DataTemplateRadio_SelectionChanged">
+                                <RadioButton Content="{uid:Strings Uid=ThumanailViewMode}" Tag="0" />
+                                <RadioButton Content="{uid:Strings Uid=TagsViewMode}" Tag="1" />
+                            </RadioButtons>
+                        </StackPanel>
+                    </Flyout>
                 </AppBarButton.Flyout>
             </AppBarButton>
         </CommandBar>

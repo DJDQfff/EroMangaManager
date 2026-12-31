@@ -5,6 +5,7 @@ public sealed partial class GlobalSearchPage : Page, IPageNavigatedToCall
     private SearchFilterViewModel SearchVm { get; }
     private ObservableCollectionVM ObservableCollectionVM { get; }
     private SettingViewModel SettingViewModel { get; }
+    private CoverSetter CoverSetter { get; }
 
     /// <summary>TokenizingTextBox 的建议源（UI 自己维护）</summary>
     public ObservableCollection<string> AvailableTagsForUI { get; } = [];
@@ -18,6 +19,7 @@ public sealed partial class GlobalSearchPage : Page, IPageNavigatedToCall
     )
     {
         SearchVm = filterFactory.CreateForGlobal();
+        CoverSetter = coverSetter;
 
         InitializeComponent();
 
@@ -69,6 +71,25 @@ public sealed partial class GlobalSearchPage : Page, IPageNavigatedToCall
         }
 
         await SearchVm.SearchAsync();
+    }
+
+    private async void ResultPageNumberBox_ValueChanged(
+        NumberBox sender,
+        NumberBoxValueChangedEventArgs args
+    )
+    {
+        if (SearchVm is null)
+            return;
+
+        int page = (int)args.NewValue;
+        if (page == SearchVm.CurrentPage)
+            return;
+
+        SearchVm.CurrentPage = page;
+        SearchVm.RefreshDisplay();
+        ResultGridView.ScrollToTop();
+
+        await CoverSetter.MultiLoadWork(SearchVm.DisplayMangas, true, true);
     }
 
     #endregion

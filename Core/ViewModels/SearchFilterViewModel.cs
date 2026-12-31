@@ -4,6 +4,22 @@ using Core.Services;
 
 namespace Core.ViewModels;
 
+/// <summary>书柜列表排序字段</summary>
+public enum MangaSortMode
+{
+    /// <summary>不排序，保持源顺序</summary>
+    None,
+
+    /// <summary>按章节数排序</summary>
+    ChapterCount,
+
+    /// <summary>按文件大小排序</summary>
+    FileSize,
+
+    /// <summary>按图片数量排序</summary>
+    ImageAmount,
+}
+
 /// <summary>
 /// 搜索 / 筛选 / 分页 统一 ViewModel。
 ///
@@ -82,9 +98,15 @@ public partial class SearchFilterViewModel(
 
     #region 显示 / 分页
 
-    [ObservableProperty] public partial bool IsPaged { get; set; } = true;
-
     [ObservableProperty] public partial int PageSize { get; set; } = 20;
+
+    /// <summary>排序字段，None 表示保持源顺序</summary>
+    [ObservableProperty]
+    public partial MangaSortMode SortMode { get; set; } = MangaSortMode.None;
+
+    /// <summary>是否逆序</summary>
+    [ObservableProperty]
+    public partial bool SortDescending { get; set; }
 
     /// <summary>当前页（从 1 开始）。NumberBox 双向绑这个。</summary>
     [ObservableProperty]
@@ -232,29 +254,51 @@ public partial class SearchFilterViewModel(
     {
         var src = CurrentSource;
 
-        if (IsPaged)
-        {
-            PageCount = src.Count == 0 ? 1 : (src.Count + PageSize - 1) / PageSize;
+        PageCount = src.Count == 0 ? 1 : (src.Count + PageSize - 1) / PageSize;
 
-            CurrentPage = Math.Clamp(CurrentPage, 1, PageCount);
-            int start = (CurrentPage - 1) * PageSize;
-            int count = Math.Min(PageSize, src.Count - start);
+        CurrentPage = Math.Clamp(CurrentPage, 1, PageCount);
+        int start = (CurrentPage - 1) * PageSize;
+        int count = Math.Min(PageSize, src.Count - start);
 
-            DisplayMangas.Clear();
-            for (int i = start; i < start + count; i++)
-                DisplayMangas.Add(src[i]);
-        }
-        else
-        {
-            PageCount = 1;
-            CurrentPage = 1;
-
-            DisplayMangas.Clear();
-            foreach (var m in src)
-                DisplayMangas.Add(m);
-        }
+        DisplayMangas.Clear();
+        for (int i = start; i < start + count; i++)
+            DisplayMangas.Add(src[i]);
 
         OnPropertyChanged(nameof(FilteredCount));
+    }
+
+    /// <summary>对当前显示的 DisplayMangas 排序（原地 Move，不重新加载封面/信息）</summary>
+    public void SortDisplay()
+    {
+        if (SortMode == MangaSortMode.None || DisplayMangas.Count <= 1)
+            return;
+
+        var sorted = SortMode switch
+        {
+            MangaSortMode.ChapterCount => (
+                SortDescending
+                    ? DisplayMangas.OrderByDescending(m => m.Chapters.Count)
+                    : DisplayMangas.OrderBy(m => m.Chapters.Count)
+            ).ToList(),
+            MangaSortMode.FileSize => (
+                SortDescending
+                    ? DisplayMangas.OrderByDescending(m => m.FileSize)
+                    : DisplayMangas.OrderBy(m => m.FileSize)
+            ).ToList(),
+            MangaSortMode.ImageAmount => (
+                SortDescending
+                    ? DisplayMangas.OrderByDescending(m => m.ImageAmount)
+                    : DisplayMangas.OrderBy(m => m.ImageAmount)
+            ).ToList(),
+            _ => [.. DisplayMangas],
+        };
+
+        for (int target = 0; target < sorted.Count; target++)
+        {
+            int current = DisplayMangas.IndexOf(sorted[target]);
+            if (current != target)
+                DisplayMangas.Move(current, target);
+        }
     }
 
     /// <summary>应用筛选并刷新（常用组合）</summary>

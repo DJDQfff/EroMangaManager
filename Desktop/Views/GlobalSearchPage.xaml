@@ -46,6 +46,22 @@
                     </toolkit:TokenizingTextBox.SuggestedItemTemplate>
                 </toolkit:TokenizingTextBox>
             </Grid>
+            <NumberBox
+                x:Name="ResultPageNumberBox"
+                Grid.Column="1"
+                Margin="8,0,0,0"
+                VerticalAlignment="Center"
+                HorizontalContentAlignment="Center"
+                VerticalContentAlignment="Center"
+                AcceptsExpression="False"
+                Minimum="1"
+                Maximum="{x:Bind SearchVm.PageCount, Mode=OneWay}"
+                Value="{x:Bind SearchVm.CurrentPage, Mode=TwoWay}"
+                SmallChange="1"
+                LargeChange="5"
+                SpinButtonPlacementMode="Inline"
+                ValidationMode="InvalidInputOverwritten"
+                ValueChanged="ResultPageNumberBox_ValueChanged" />
         </Grid>
         <usercontrol:MangasGridView
             x:Name="ResultGridView"

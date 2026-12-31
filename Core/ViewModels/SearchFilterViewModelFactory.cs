@@ -15,7 +15,6 @@ public class SearchFilterViewModelFactory(IServiceProvider sp, CoverSetter cover
         new(() => group.Mangas, coverSetter)
         {
             ShowAllWhenNoCondition = true,
-            IsPaged = true,
             PageSize = 20,
         };
 
@@ -26,7 +25,6 @@ public class SearchFilterViewModelFactory(IServiceProvider sp, CoverSetter cover
         return new(() => [.. vm.MangaList], coverSetter)
         {
             ShowAllWhenNoCondition = false,
-            IsPaged = false,
         };
     }
 }

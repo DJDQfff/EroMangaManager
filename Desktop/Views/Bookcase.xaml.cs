@@ -1,4 +1,5 @@
 ﻿using System.Collections.Specialized;
+using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace Desktop.Views;
 
@@ -28,6 +29,17 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
 
     /// <summary>当前选中的 group（仅用于 ComboBox 显示/切换）</summary>
     private MangasGroup? _currentGroup;
+
+    /// <summary>当前排序字段（None 表示不排序）</summary>
+    private MangaSortMode _sortMode = MangaSortMode.None;
+
+    /// <summary>当前排序是否逆序</summary>
+    private bool _sortDescending;
+
+    /// <summary>每页数量可选值（固定档位）</summary>
+    private static readonly int[] PageSizeOptions = [20, 40, 60];
+
+    private int _pageSize = 20;
 
     /// <summary>
     /// ComboBox 选中项与 AppConfig.General.DefaultBookcaseFolder 的映射。
@@ -69,6 +81,13 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
 
         _filterFactory = filterFactory;
 
+        // 同步视图模板单选项到当前配置（Template0 = 缩略图，Template1 = 标签）
+        DataTemplateRadio.SelectedIndex =
+            settingViewModel.AppConfig.General.MangasGridViewDataTemplateKey == "Template1" ? 1 : 0;
+
+        // 每页数量按钮初始状态
+        UpdatePageSizeButtonsUI();
+
         // 每次进入页面（含启动、从 Library 跳转回来）都对齐一次页面状态
         Loaded += async (_, _) => await SyncStateAsync();
     }
@@ -100,11 +119,12 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         // 清空标签控件（新 VM 的 RequiredTags 是空的）
         //await TagTokenizingTextBox.ClearAsync();
         FilterVm.RequiredTags.Clear();
-        // 同步 UI 到默认模式（分页）
-        DisplayModeRadio.SelectedIndex = 1; // 事件里 FilterVm.IsPaged == true，return，无副作用
-        // 初始：分页模式，第 1 页
-        FilterVm.IsPaged = true;
+        // 初始：第 1 页，沿用当前每页数量与排序
+        FilterVm.PageSize = _pageSize;
+        FilterVm.SortMode = _sortMode;
+        FilterVm.SortDescending = _sortDescending;
         FilterVm.CurrentPage = 1;
+        UpdatePageSizeButtonsUI();
         FilterVm.RefreshDisplay();
 
         UpdateHintVisibility();
@@ -112,6 +132,7 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         SyncComboSelection(group);
 
         await CoverSetter.MultiLoadWork(FilterVm.DisplayMangas, true, true);
+        FilterVm.SortDisplay();
     }
 
     /// <summary>导航参数入口：传入 MangasGroup 时切换到对应书架。</summary>
@@ -198,24 +219,42 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
 
     #endregion
 
-    #region 显示模式 / 翻页
+    #region 每页数量 / 翻页
 
-    private void DisplayModeRadio_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private async void PageSizeButton_Click(object sender, RoutedEventArgs e)
     {
-        if (FilterVm is null)
+        if (sender is not ToggleButton { Tag: string tag } || !int.TryParse(tag, out var pageSize))
+            return;
+        if (!PageSizeOptions.Contains(pageSize))
             return;
 
-        bool paged = DisplayModeRadio.SelectedIndex == 1;
+        _pageSize = pageSize;
+        UpdatePageSizeButtonsUI();
 
-        // 值没变，跳过（避免首次弹出 Flyout 时重复刷新）
-        if (FilterVm.IsPaged == paged)
+        var vm = FilterVm;
+        if (vm is null || vm.PageSize == pageSize)
             return;
 
-        FilterVm.IsPaged = paged;
-        FilterVm.CurrentPage = 1;
-        FilterVm.RefreshDisplay();
+        vm.PageSize = pageSize;
+        vm.CurrentPage = 1;
+        vm.RefreshDisplay();
+        vm.SortDisplay();
 
+        numberbox.Value = 1;
+        Bookcase_GridView.ScrollToTop();
         UpdateHintVisibility();
+
+        await CoverSetter.MultiLoadWork(vm.DisplayMangas, true, true);
+        if (!ReferenceEquals(FilterVm, vm))
+            return;
+        vm.SortDisplay();
+    }
+
+    private void UpdatePageSizeButtonsUI()
+    {
+        PageSize20Button.IsChecked = _pageSize == 20;
+        PageSize40Button.IsChecked = _pageSize == 40;
+        PageSize60Button.IsChecked = _pageSize == 60;
     }
 
     private async void Numberbox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
@@ -237,6 +276,7 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         UpdateHintVisibility();
 
         await CoverSetter.MultiLoadWork(FilterVm.DisplayMangas, true, true);
+        FilterVm.SortDisplay();
     }
 
     #endregion
@@ -258,6 +298,7 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         FilterFlyout.Hide();
 
         await CoverSetter.MultiLoadWork(FilterVm.DisplayMangas, true, true);
+        FilterVm.SortDisplay();
     }
 
     private async void ClearFilter_Click(object sender, RoutedEventArgs e)
@@ -276,6 +317,7 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         UpdateHintVisibility();
 
         await CoverSetter.MultiLoadWork(FilterVm.DisplayMangas, true, true);
+        FilterVm.SortDisplay();
     }
 
     #endregion
@@ -414,12 +456,75 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
 
     #region 视图模板
 
-    [RelayCommand]
-    private async Task ChangeMangaGridViewDataTemplate(string index)
+    private void DataTemplateRadio_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var key = "Template" + index;
+        if (settingViewModel is null || DataTemplateRadio.SelectedIndex < 0)
+            return;
+
+        var key = "Template" + DataTemplateRadio.SelectedIndex;
         Bookcase_GridView.ItemTemplateIndex = key;
         settingViewModel.AppConfig.General.MangasGridViewDataTemplateKey = key;
+    }
+
+    #endregion
+
+    #region 排序
+
+    private void SortButton_Click(object sender, RoutedEventArgs e)
+    {
+        var vm = FilterVm;
+        if (vm is null || sender is not ToggleButton { Tag: string tag })
+            return;
+        if (!Enum.TryParse<MangaSortMode>(tag, out var clicked) || clicked == MangaSortMode.None)
+            return;
+
+        // 点击循环：顺序 -> 逆序 -> 取消；切换到另一项时从顺序开始，且同一时间只有一项生效
+        if (_sortMode != clicked)
+        {
+            _sortMode = clicked;
+            _sortDescending = false;
+        }
+        else if (!_sortDescending)
+        {
+            _sortDescending = true;
+        }
+        else
+        {
+            _sortMode = MangaSortMode.None;
+            _sortDescending = false;
+        }
+
+        vm.SortMode = _sortMode;
+        vm.SortDescending = _sortDescending;
+        UpdateSortButtonsUI();
+
+        if (_sortMode == MangaSortMode.None)
+            vm.RefreshDisplay();
+        else
+            vm.SortDisplay();
+
+        Bookcase_GridView.ScrollToTop();
+        UpdateHintVisibility();
+    }
+
+    private void UpdateSortButtonsUI()
+    {
+        UpdateSortButton(SortByChapterCountButton, SortByChapterCountArrow, MangaSortMode.ChapterCount);
+        UpdateSortButton(SortByFileSizeButton, SortByFileSizeArrow, MangaSortMode.FileSize);
+        UpdateSortButton(SortByImageAmountButton, SortByImageAmountArrow, MangaSortMode.ImageAmount);
+    }
+
+    private void UpdateSortButton(
+        ToggleButton button,
+        FontIcon arrow,
+        MangaSortMode mode
+    )
+    {
+        bool active = _sortMode == mode;
+        button.IsChecked = active;
+        arrow.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        if (active)
+            arrow.Glyph = _sortDescending ? "\uE70D" : "\uE70E";
     }
 
     #endregion

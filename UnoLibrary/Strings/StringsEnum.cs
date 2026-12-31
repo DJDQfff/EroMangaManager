@@ -354,6 +354,21 @@ public enum StringsEnum
     PagingPerPage,
 
     ///<summary></summary>
+    PageSize,
+
+    ///<summary></summary>
+    Sort,
+
+    ///<summary></summary>
+    SortByChapterCount,
+
+    ///<summary></summary>
+    SortByFileSize,
+
+    ///<summary></summary>
+    SortByImageAmount,
+
+    ///<summary></summary>
     Filters,
 
     ///<summary></summary>
