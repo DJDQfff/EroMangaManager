@@ -26,6 +26,10 @@ public partial class ContentDialogCreater(
         if (storageFile is not null)
             try
             {
+                // 筛选过程中卡片可能只加载了轻量元数据，导出前确保完整章节已加载
+                await mangaIO.LoadMangaInfo(mangaBook);
+                if (!mangaBook.ChaptersLoaded)
+                    throw new InvalidOperationException("加载完整章节信息失败，无法导出 PDF。");
                 await Task.Run(() => exporter.Export_PDFSharp(mangaBook, storageFile.Path));
                 var done = StringsExtension.ResourceLoader.GetString(nameof(StringsEnum.ExportDone));
                 if (done != null) notifier.NotifyWorkDone(done);

@@ -24,7 +24,7 @@ public partial class MangasGroup : ObservableObject
 
     /// <summary>
     /// 源数据总数（全局展示用，比如 LibraryPage）。
-    /// 不受筛选影响；筛选后数量见 SearchFilterViewModel.FilteredCount。
+    /// 不受筛选影响；筛选后当前页数量见 SearchFilterViewModel.DisplayMangas。
     /// </summary>
     [ObservableProperty]
     public partial int Count { get; set; }

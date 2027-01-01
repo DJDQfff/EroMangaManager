@@ -1,0 +1,113 @@
+{
+  // Winc 运行配置（支持 JSONC 注释），相对路径以仓库根目录为基准。
+  // 在终端的运行菜单中选择配置后按 Shift+F10 执行，Ctrl+F2 停止。
+  // 当前 Winc 0.4.0 的 .NET 插件没有 C#/.NET 调试适配器，所以这里只配置运行和构建任务，
+  // 不写 debug 数组（.vscode/launch.json 里的 coreclr 调试无法在 Winc 中使用）。
+  // Desktop / Client 的 net10.0-desktop 目标仅适用于 Linux/macOS；Windows 上 Desktop 走
+  // net10.0-windows10.0.26100（WinAppSDK/MSIX），不能在 Winc 终端里直接运行。
+  "configurations": [
+    // ── 运行 ──
+    {
+      "name": "运行 Desktop",
+      "command": "dotnet",
+      "args": ["run", "--project", "Desktop.csproj", "-f", "net10.0-desktop"],
+      "cwd": "Desktop",
+      "env": {
+        "DOTNET_MODIFIABLE_ASSEMBLIES": "debug"
+      }
+    },
+    {
+      "name": "运行 Client (Desktop)",
+      "command": "dotnet",
+      "args": ["run", "--project", "Client.csproj", "-f", "net10.0-desktop"],
+      "cwd": "Client",
+      "env": {
+        "DOTNET_MODIFIABLE_ASSEMBLIES": "debug"
+      }
+    },
+    {
+      "name": "运行 Client WebAssembly",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "Client.csproj",
+        "-f",
+        "net10.0-browserwasm",
+        "--launch-profile",
+        "Client (WebAssembly)"
+      ],
+      "cwd": "Client"
+    },
+    {
+      "name": "运行 Desktop (Release)",
+      "command": "dotnet",
+      "args": ["run", "--project", "Desktop.csproj", "-f", "net10.0-desktop", "-c", "Release"],
+      "cwd": "Desktop"
+    },
+    {
+      "name": "运行 Client (Desktop, Release)",
+      "command": "dotnet",
+      "args": ["run", "--project", "Client.csproj", "-f", "net10.0-desktop", "-c", "Release"],
+      "cwd": "Client"
+    },
+
+    // ── 构建 ──
+    {
+      "name": "构建 Desktop",
+      "command": "dotnet",
+      "args": ["build", "Desktop/Desktop.csproj", "-f", "net10.0-desktop"],
+      "cwd": "."
+    },
+    {
+      "name": "构建 Client (Desktop)",
+      "command": "dotnet",
+      "args": ["build", "Client/Client.csproj", "-f", "net10.0-desktop"],
+      "cwd": "."
+    },
+    {
+      "name": "构建 Desktop (Release)",
+      "command": "dotnet",
+      "args": ["build", "Desktop/Desktop.csproj", "-f", "net10.0-desktop", "-c", "Release"],
+      "cwd": "."
+    },
+    {
+      "name": "构建 Client (Desktop, Release)",
+      "command": "dotnet",
+      "args": ["build", "Client/Client.csproj", "-f", "net10.0-desktop", "-c", "Release"],
+      "cwd": "."
+    },
+    {
+      "name": "构建 Client WebAssembly",
+      "command": "dotnet",
+      "args": ["build", "Client/Client.csproj", "-f", "net10.0-browserwasm"],
+      "cwd": "."
+    },
+    {
+      "name": "构建 Client Android",
+      "command": "dotnet",
+      "args": ["build", "Client/Client.csproj", "-f", "net10.0-android"],
+      "cwd": "."
+    },
+
+    // ── 解决方案 ──
+    {
+      "name": "构建整个解决方案",
+      "command": "dotnet",
+      "args": ["build", "EroMangaManager.slnx"],
+      "cwd": "."
+    },
+    {
+      "name": "还原依赖",
+      "command": "dotnet",
+      "args": ["restore", "EroMangaManager.slnx"],
+      "cwd": "."
+    },
+    {
+      "name": "清理解决方案",
+      "command": "dotnet",
+      "args": ["clean", "EroMangaManager.slnx"],
+      "cwd": "."
+    }
+  ]
+}

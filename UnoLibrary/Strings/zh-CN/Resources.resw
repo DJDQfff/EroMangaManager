@@ -685,7 +685,7 @@
     <value>每页数量</value>
   </data>
   <data name="Sort" xml:space="preserve">
-    <value>排序</value>
+    <value>显示排序</value>
   </data>
   <data name="SortByChapterCount" xml:space="preserve">
     <value>章节数</value>
@@ -695,5 +695,11 @@
   </data>
   <data name="SortByImageAmount" xml:space="preserve">
     <value>图片数</value>
+  </data>
+  <data name="NoMatchResult" xml:space="preserve">
+    <value>无匹配结果</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>正在加载...</value>
   </data>
 </root>

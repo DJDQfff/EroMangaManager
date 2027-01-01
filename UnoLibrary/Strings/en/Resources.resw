@@ -685,7 +685,7 @@ If you have love, take it yourself, and if you don't like it, don't spray it.
     <value>Items per page</value>
   </data>
   <data name="Sort" xml:space="preserve">
-    <value>Sort</value>
+    <value>Display Sort</value>
   </data>
   <data name="SortByChapterCount" xml:space="preserve">
     <value>Chapters</value>
@@ -695,5 +695,11 @@ If you have love, take it yourself, and if you don't like it, don't spray it.
   </data>
   <data name="SortByImageAmount" xml:space="preserve">
     <value>Images</value>
+  </data>
+  <data name="NoMatchResult" xml:space="preserve">
+    <value>No matching results</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Loading...</value>
   </data>
 </root>

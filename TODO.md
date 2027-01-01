@@ -146,6 +146,12 @@
 
 - [x] 对文件夹的初始化使用多线程同时加载
 
+- [ ] 筛选/显示相关优化：
+  - 切换分组后旧 VM 的封面任务没有取消（`CancelPendingFilter` 已取消扫描，但 `Bookcase.QueueProgressiveCover` 已排队的封面提取仍可能继续执行）
+  - 筛选进行中删除本子会重扫整个筛选（`OnMangaRemovedFromSource` 在加载中会重新执行完整 `LoadFirstPageAsync`）
+  - 标签建议每次重新计算全部标签（`AvailableTags` / `FiltTags` 每次输入都遍历完整 Source）
+  - 筛选完成（`_isPageLoading` / ProgressRing 停止）与当前页封面/完整信息加载完成的状态提示时机不一致，待确认是否需要拆分/覆盖完整加载过程
+
 ## UpdateChanges
 
 ## 2025.7.10

@@ -6,6 +6,7 @@ public sealed partial class GlobalSearchPage : Page, IPageNavigatedToCall
     private ObservableCollectionVM ObservableCollectionVM { get; }
     private SettingViewModel SettingViewModel { get; }
     private CoverSetter CoverSetter { get; }
+    private bool _syncingResultPageNumberBox;
 
     /// <summary>TokenizingTextBox 的建议源（UI 自己维护）</summary>
     public ObservableCollection<string> AvailableTagsForUI { get; } = [];
@@ -29,8 +30,27 @@ public sealed partial class GlobalSearchPage : Page, IPageNavigatedToCall
         ResultGridView.MangaOperationViewModel = _mangaOperationViewModel;
         ResultGridView.MangaSource = SearchVm.DisplayMangas;
 
-        // 删除本子时同步结果
-        ObservableCollectionVM.EventAfterDeleteMangaSource += x => SearchVm.DisplayMangas.Remove(x);
+        // 删除本子时同步结果并重新生成当前页，避免页边界指向失效位置
+        ObservableCollectionVM.EventAfterDeleteMangaSource += OnMangaRemovedFromSource;
+    }
+
+    private void SyncResultPageNumberBox()
+    {
+        _syncingResultPageNumberBox = true;
+        try
+        {
+            ResultPageNumberBox.Value = SearchVm.CurrentPage;
+        }
+        finally
+        {
+            _syncingResultPageNumberBox = false;
+        }
+    }
+
+    private void OnMangaRemovedFromSource(Manga manga)
+    {
+        SearchVm.HandleSourceRemoved(manga);
+        SyncResultPageNumberBox();
     }
 
     #region 外部调用入口
@@ -71,6 +91,8 @@ public sealed partial class GlobalSearchPage : Page, IPageNavigatedToCall
         }
 
         await SearchVm.SearchAsync();
+        ResultGridView.ScrollToTop();
+        SyncResultPageNumberBox();
     }
 
     private async void ResultPageNumberBox_ValueChanged(
@@ -78,18 +100,25 @@ public sealed partial class GlobalSearchPage : Page, IPageNavigatedToCall
         NumberBoxValueChangedEventArgs args
     )
     {
-        if (SearchVm is null)
+        if (_syncingResultPageNumberBox)
             return;
 
-        int page = (int)args.NewValue;
-        if (page == SearchVm.CurrentPage)
+        int requested = (int)Math.Round(args.NewValue);
+        if (requested < 1 || requested == SearchVm.CurrentPage)
+        {
+            SyncResultPageNumberBox();
             return;
+        }
 
-        SearchVm.CurrentPage = page;
-        SearchVm.RefreshDisplay();
-        ResultGridView.ScrollToTop();
+        int delta = requested - SearchVm.CurrentPage;
+        bool moved = await SearchVm.MovePageAsync(delta);
+        if (moved)
+        {
+            ResultGridView.ScrollToTop();
+            await CoverSetter.MultiLoadWork(SearchVm.DisplayMangas, true, true);
+        }
 
-        await CoverSetter.MultiLoadWork(SearchVm.DisplayMangas, true, true);
+        SyncResultPageNumberBox();
     }
 
     #endregion
@@ -107,6 +136,8 @@ public sealed partial class GlobalSearchPage : Page, IPageNavigatedToCall
 
         // TwoWay 绑定已经把 Text 写进 SearchVm.NameKeyword，这里只负责搜索
         await SearchVm.SearchAsync();
+        ResultGridView.ScrollToTop();
+        SyncResultPageNumberBox();
     }
 
     #endregion
@@ -132,6 +163,8 @@ public sealed partial class GlobalSearchPage : Page, IPageNavigatedToCall
         //    SearchVm.RequiredTags.Add(item);
 
         await SearchVm.SearchAsync();
+        ResultGridView.ScrollToTop();
+        SyncResultPageNumberBox();
     }
 
     /// <summary>输入时过滤建议</summary>

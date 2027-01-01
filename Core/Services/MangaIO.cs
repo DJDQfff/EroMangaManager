@@ -24,7 +24,10 @@ public class MangaIO
             var chapters = await Task.Run(() => LoadChapter(manga));
             foreach (var chapter in chapters) manga.Chapters.Add(chapter);
             manga.ImageAmount = await Task.Run(() => CountImageAmount(manga));
-            //manga.ChapterAmount = await Task.Run(() => MangaIO.CountChapterAmount(manga));
+            manga.ChapterAmount = manga.Chapters.Count;
+            manga.ChapterNames = [.. manga.Chapters.Select(x => x.Chaptername)];
+            manga.FilterMetadataLoaded = true;
+            manga.ChaptersLoaded = true;
         }
         catch (Exception ex)
         {
@@ -241,64 +244,182 @@ public class MangaIO
     }
 
     /// <summary>
-    /// 计算manga中的章节数，此方法只统计数量，并无具体章节信息
+    /// 计算manga中的章节数。只统计数量，不构建完整章节对象和图片列表。
     /// </summary>
-    /// <param name="manga"></param>
-    /// <returns></returns>
-    public int CountChapterAmount(Manga manga)
-    {
-        var count = manga switch
+    public int CountChapterAmount(Manga manga) =>
+        ReadFilterMetadata(manga, CancellationToken.None).ChapterNames.Count;
+
+    private readonly record struct MangaFilterMetadata(
+        long FileSize,
+        int ImageAmount,
+        List<string> ChapterNames
+    );
+
+    /// <summary>
+    /// 读取筛选/轻量显示需要的元数据：文件大小、图片数量、章节名列表。不读取图片内容。
+    /// </summary>
+    private static MangaFilterMetadata ReadFilterMetadata(Manga manga, CancellationToken ct) =>
+        manga switch
         {
-            FolderManga folder => CountChapterInFolder(folder),
-            ArchiveManga archive => CountChapterInArchive(archive),
+            FolderManga folder => ReadFolderFilterMetadata(folder, ct),
+            ArchiveManga archive => ReadArchiveFilterMetadata(archive, ct),
         };
 
-        if (count == 0) count = 1; // 如果图片直接存在压缩文件里或文件夹里面，count会为0
-        return count;
+    private static MangaFilterMetadata ReadFolderFilterMetadata(
+        FolderManga manga,
+        CancellationToken ct
+    )
+    {
+        string root = Path.GetFullPath(manga.FilePath);
+        string rootTrimmed = Path.TrimEndingDirectorySeparator(root);
+        long fileSize = 0;
+        int imageAmount = 0;
+        bool rootHasImages = false;
+        HashSet<string> dirsWithImages = new(StringComparer.Ordinal);
+
+        foreach (
+            var file in Directory.EnumerateFiles(
+                root,
+                "*.*",
+                new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }
+            )
+        )
+        {
+            ct.ThrowIfCancellationRequested();
+            fileSize += new FileInfo(file).Length;
+
+            if (!SupportedType.ImageType.Contains(Path.GetExtension(file).ToLowerInvariant()))
+                continue;
+
+            imageAmount++;
+            var dir = Path.GetDirectoryName(file) ?? root;
+            if (string.Equals(Path.TrimEndingDirectorySeparator(dir), rootTrimmed, StringComparison.Ordinal))
+                rootHasImages = true;
+            else
+                dirsWithImages.Add(dir);
+        }
+
+        List<string> chapterNames = new(1 + dirsWithImages.Count);
+        // 与 LoadChapterFromFolder 保持一致：根目录图片算一个章节，其后每个直接含图片的子目录算一个章节
+        if (rootHasImages)
+            chapterNames.Add(manga.Name);
+        chapterNames.AddRange(dirsWithImages.OrderBy(x => x, NaturalStringComparer.Instance));
+
+        return new MangaFilterMetadata(fileSize, imageAmount, chapterNames);
     }
 
-    private static int CountChapterInFolder(FolderManga manga) =>
-        Directory
-            .EnumerateDirectories(
-                manga.FilePath,
-                "*",
-                new EnumerationOptions { RecurseSubdirectories = true }
-            )
-            .Count(folder =>
-                SupportedType.ImageType.Any(imagetype =>
-                    Directory
-                        .EnumerateFiles(folder)
-                        .Any(file =>
-                            Path.GetExtension(file)
-                                .Equals(imagetype, StringComparison.OrdinalIgnoreCase)
-                        )
-                )
-            );
-
-    private static int CountChapterInArchive(ArchiveManga manga)
+    private static MangaFilterMetadata ReadArchiveFilterMetadata(
+        ArchiveManga manga,
+        CancellationToken ct
+    )
     {
-        using var archive = manga.OpenArchive();
-        var folders = archive.Entries.Where(x => x.IsDirectory).ToList();
-        for (var index = folders.Count - 1; index >= 0; index--)
-        for (int index2 = index - 1; index2 >= 0; index2--)
-        {
-            var key1 = folders[index].Key;
-            var key2 = folders[index2].Key;
-            if (key1!.Contains(key2!))
-            {
-                folders.RemoveAt(index2);
-                break;
-            }
+        long fileSize = new FileInfo(manga.FilePath).Length;
+        int imageAmount = 0;
+        List<string> folderKeys = [];
+        List<string> remainingImages = [];
 
-            if (key2!.Contains(key1!))
+        using (var archive = manga.OpenArchive())
+        {
+            foreach (var entry in archive.Entries)
             {
-                folders.RemoveAt(index);
-                break;
+                ct.ThrowIfCancellationRequested();
+                var key = entry.Key ?? string.Empty;
+                if (entry.IsDirectory)
+                {
+                    if (!string.IsNullOrEmpty(key))
+                        folderKeys.Add(key);
+                    continue;
+                }
+
+                if (
+                    SupportedType.ImageType.Contains(
+                        Path.GetExtension(key),
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    imageAmount++;
+                    remainingImages.Add(key);
+                }
             }
         }
 
-        var files = archive.Entries.Where(x => !x.IsDirectory).ToList();
-        return folders.Count(folder => files.Any(file => file.Key!.Contains(folder.Key!)));
+        // 与 LoadChapterFromArchive 保持一致：优先按最深目录归章，剩下的图片算作根章节
+        var folders = folderKeys
+            .OrderByDescending(x => x.Length)
+            .ThenBy(x => x, NaturalStringComparer.Instance)
+            .ToList();
+        List<string> chapterNames = [];
+        foreach (var folder in folders)
+        {
+            ct.ThrowIfCancellationRequested();
+            bool matched = false;
+            for (int i = remainingImages.Count - 1; i >= 0; i--)
+            {
+                if (!remainingImages[i].Contains(folder))
+                    continue;
+                remainingImages.RemoveAt(i);
+                matched = true;
+            }
+            if (matched)
+                chapterNames.Add(folder);
+        }
+        if (remainingImages.Count > 0)
+            chapterNames.Add(manga.Name);
+
+        return new MangaFilterMetadata(fileSize, imageAmount, chapterNames);
+    }
+
+    /// <summary>
+    /// 确保轻量筛选元数据已加载；不读取图片内容，也不加载完整 Chapters 图片列表。
+    /// </summary>
+    public async Task EnsureFilterMetadata(
+        Manga manga,
+        bool includeChapterNames,
+        CancellationToken ct = default
+    )
+    {
+        if (!manga.FilterMetadataLoaded)
+        {
+            try
+            {
+                var info = await Task.Run(() => ReadFilterMetadata(manga, ct), ct);
+                manga.FileSize = info.FileSize;
+                manga.ImageAmount = info.ImageAmount;
+                manga.ChapterAmount = info.ChapterNames.Count;
+                if (includeChapterNames)
+                    manga.ChapterNames = info.ChapterNames;
+                manga.FilterMetadataLoaded = true;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"EnsureFilterMetadata failed for {manga.FilePath}: {ex}");
+                manga.FilterMetadataLoaded = true;
+                if (includeChapterNames)
+                    manga.ChapterNames ??= [];
+            }
+        }
+        else if (includeChapterNames && manga.ChapterNames is null)
+        {
+            try
+            {
+                var info = await Task.Run(() => ReadFilterMetadata(manga, ct), ct);
+                manga.ChapterNames = info.ChapterNames;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"EnsureChapterNames failed for {manga.FilePath}: {ex}");
+                manga.ChapterNames = [];
+            }
+        }
     }
 
     // 不需要单独写一个rename方法
@@ -591,12 +712,12 @@ public class MangaIO
     }
 
     /// <summary>
-    /// 判断漫画信息是否已加载。以filesize是否为0判断，为0则加载，反之跳过
+    /// 确保漫画完整章节信息已加载，未加载则读取（完整章节包含每章图片列表）。
     /// </summary>
     /// <param name="manga"></param>
     /// <returns></returns>
     public async Task EnsureMangaInfoSetted(Manga manga)
     {
-        if (manga.FileSize == 0) await LoadMangaInfo(manga);
+        if (!manga.ChaptersLoaded) await LoadMangaInfo(manga);
     }
 }

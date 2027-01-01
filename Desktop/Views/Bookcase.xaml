@@ -33,8 +33,7 @@
                     AcceptsExpression="False"
                     LargeChange="10"
                     Minimum="1"
-                    Maximum="{x:Bind FilterVm.PageCount, Mode=OneWay}"
-                    Value="{x:Bind FilterVm.CurrentPage, Mode=TwoWay}"
+                    Value="1"
                     SmallChange="1"
                     SpinButtonPlacementMode="Inline"
                     ValidationMode="InvalidInputOverwritten"
@@ -44,153 +43,6 @@
             <AppBarElementContainer VerticalAlignment="Center" VerticalContentAlignment="Center">
                 <usercontrols:MangaOpenButton ToolTipService.ToolTip="{uid:Strings Uid=DefaultWay}" />
             </AppBarElementContainer>
-
-            <!-- ===================== 筛选 ===================== -->
-            <AppBarButton AllowFocusOnInteraction="True" Icon="Filter" Label="{uid:Strings Uid=Filter}">
-                <AppBarButton.Flyout>
-                    <Flyout x:Name="FilterFlyout">
-                        <StackPanel Width="320" Spacing="10">
-                            <!-- ===== 筛选条件 ===== -->
-                            <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=Filters}" />
-
-                                <!-- 名称 -->
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                    <CheckBox
-                                        x:Name="ChkName"
-                                        Grid.Column="0"
-                                        MinWidth="0"
-                                        VerticalAlignment="Center"
-                                        Content="{uid:Strings Uid=Name}" />
-                                    <TextBox
-                                        x:Name="TxtName"
-                                        Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        PlaceholderText="{uid:Strings Uid=NameContains}"
-
-                                        IsEnabled="{x:Bind (x:Boolean)ChkName.IsChecked, Mode=OneWay, FallbackValue=False}" />
-                                    <!--后面还有几个类似地方。
-                                    IsEnable是bool,IsChecked是bool?。
-                                    vs能正确编译，但是在rider和github action中不能正确编译。
-                                    使用(x:Boolean)来实现类型转换-->
-                                </Grid>
-
-                                <!-- 大小 -->
-                                <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
-                                    <CheckBox
-                                        x:Name="ChkSize"
-                                        Grid.Column="0"
-                                        MinWidth="0"
-                                        VerticalAlignment="Center"
-                                        Content="{uid:Strings Uid=SizeMB}" />
-                                    <TextBox
-                                        x:Name="TxtSizeMin"
-                                        Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        PlaceholderText="{uid:Strings Uid=Min}"
-                                        IsEnabled="{x:Bind (x:Boolean)ChkSize.IsChecked, Mode=OneWay, FallbackValue=False}" />
-                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="~" />
-                                    <TextBox
-                                        x:Name="TxtSizeMax"
-                                        Grid.Column="3"
-                                        VerticalAlignment="Center"
-                                        PlaceholderText="{uid:Strings Uid=Max}"
-                                        IsEnabled="{x:Bind (x:Boolean)ChkSize.IsChecked, Mode=OneWay, FallbackValue=False}" />
-                                </Grid>
-
-                                <!-- 章节数 -->
-                                <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
-                                    <CheckBox
-                                        x:Name="ChkChapter"
-                                        Grid.Column="0"
-                                        MinWidth="0"
-                                        VerticalAlignment="Center"
-                                        Content="{uid:Strings Uid=ChapterCount}" />
-                                    <TextBox
-                                        x:Name="TxtChapterMin"
-                                        Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        PlaceholderText="{uid:Strings Uid=Min}"
-                                        IsEnabled="{x:Bind (x:Boolean)ChkChapter.IsChecked, Mode=OneWay, FallbackValue=False}" />
-                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="~" />
-                                    <TextBox
-                                        x:Name="TxtChapterMax"
-                                        Grid.Column="3"
-                                        VerticalAlignment="Center"
-                                        PlaceholderText="{uid:Strings Uid=Max}"
-                                        IsEnabled="{x:Bind (x:Boolean)ChkChapter.IsChecked, Mode=OneWay, FallbackValue=False}" />
-                                </Grid>
-                                <!-- 章节名 -->
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                    <CheckBox
-                                        x:Name="ChkChapterName"
-                                        Grid.Column="0"
-                                        MinWidth="0"
-                                        VerticalAlignment="Center"
-                                        Content="{uid:Strings Uid=ChapterName}" />
-                                    <TextBox
-                                        x:Name="TxtChapterName"
-                                        Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        PlaceholderText="{uid:Strings Uid=ChapterNameContains}"
-                                        IsEnabled="{x:Bind (x:Boolean)ChkChapterName.IsChecked, Mode=OneWay, FallbackValue=False}" />
-                                </Grid>
-                                <!-- 类型 -->
-                                <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=FileType}" />
-                                <StackPanel x:Name="FilterTypePanel" Orientation="Horizontal" Spacing="2">
-                                    <CheckBox
-                                        x:Name="ChkFolder"
-                                        Content="{uid:Strings Uid=Folder}"
-                                        IsChecked="True"
-                                        Tag="__folder__"
-                                        Unchecked="TypeCheckBox_Unchecked" />
-                                    <CheckBox
-                                        x:Name="ChkZip"
-                                        Content="{uid:Strings Uid=Archive}"
-                                        IsChecked="True"
-                                        Tag=".zip"
-                                        Unchecked="TypeCheckBox_Unchecked" />
-                                </StackPanel>
-
-                                <!-- 标签 -->
-                                <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=Tags}" />
-                                <toolkit:TokenizingTextBox
-                                    x:Name="TagTokenizingTextBox"
-                                    PlaceholderText="{uid:Strings Uid=InputOrSelectTag}"
-                                    TokenDelimiter="+"
-                                    ItemsSource="{x:Bind FilterVm.RequiredTags, Mode=OneWay}"
-                                    SuggestedItemsSource="{x:Bind AvailableTagsForUI, Mode=OneWay}"
-                                    TextChanged="TagTokenizingTextBox_TextChanged"
-                                    TokenItemAdded="TagTokenBox_TokenItemChanged"
-                                    TokenItemRemoved="TagTokenBox_TokenItemChanged"
-                                    TokenItemAdding="TagTokenBox_TokenItemAdding">
-                                    <toolkit:TokenizingTextBox.QueryIcon>
-                                        <FontIconSource FontFamily="Segoe MDL2 Assets" Glyph="&#xE11A;" />
-                                    </toolkit:TokenizingTextBox.QueryIcon>
-                                    <toolkit:TokenizingTextBox.SuggestedItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <TextBlock Text="{x:Bind Mode=OneTime}" />
-                                        </DataTemplate>
-                                    </toolkit:TokenizingTextBox.SuggestedItemTemplate>
-                                </toolkit:TokenizingTextBox>
-
-                                <MenuFlyoutSeparator />
-
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                    <Button
-                                        HorizontalAlignment="Stretch"
-                                        Click="ApplyFilter_Click"
-                                        Content="{uid:Strings Uid=Apply}"
-                                        Style="{StaticResource AccentButtonStyle}" />
-                                    <Button
-                                        Grid.Column="1"
-                                        HorizontalAlignment="Stretch"
-                                        Click="ClearFilter_Click"
-                                        Content="{uid:Strings Uid=Clear}" />
-                                </Grid>
-                            </StackPanel>
-                    </Flyout>
-                </AppBarButton.Flyout>
-            </AppBarButton>
 
             <!-- ===================== 视图模式 ===================== -->
             <AppBarButton
@@ -298,7 +150,154 @@
                     </Flyout>
                 </AppBarButton.Flyout>
             </AppBarButton>
-        </CommandBar>
+        <!-- ===================== 筛选 ===================== -->
+            <AppBarButton AllowFocusOnInteraction="True" Icon="Filter" Label="{uid:Strings Uid=Filter}">
+                <AppBarButton.Flyout>
+                    <Flyout x:Name="FilterFlyout">
+                        <StackPanel Width="320" Spacing="10">
+                            <!-- ===== 筛选条件 ===== -->
+                            <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=Filters}" />
+
+                                <!-- 名称 -->
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <CheckBox
+                                        x:Name="ChkName"
+                                        Grid.Column="0"
+                                        MinWidth="0"
+                                        VerticalAlignment="Center"
+                                        Content="{uid:Strings Uid=Name}" />
+                                    <TextBox
+                                        x:Name="TxtName"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        PlaceholderText="{uid:Strings Uid=NameContains}"
+
+                                        IsEnabled="{x:Bind (x:Boolean)ChkName.IsChecked, Mode=OneWay, FallbackValue=False}" />
+                                    <!--后面还有几个类似地方。
+                                    IsEnable是bool,IsChecked是bool?。
+                                    vs能正确编译，但是在rider和github action中不能正确编译。
+                                    使用(x:Boolean)来实现类型转换-->
+                                </Grid>
+
+                                <!-- 大小 -->
+                                <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
+                                    <CheckBox
+                                        x:Name="ChkSize"
+                                        Grid.Column="0"
+                                        MinWidth="0"
+                                        VerticalAlignment="Center"
+                                        Content="{uid:Strings Uid=SizeMB}" />
+                                    <TextBox
+                                        x:Name="TxtSizeMin"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        PlaceholderText="{uid:Strings Uid=Min}"
+                                        IsEnabled="{x:Bind (x:Boolean)ChkSize.IsChecked, Mode=OneWay, FallbackValue=False}" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="~" />
+                                    <TextBox
+                                        x:Name="TxtSizeMax"
+                                        Grid.Column="3"
+                                        VerticalAlignment="Center"
+                                        PlaceholderText="{uid:Strings Uid=Max}"
+                                        IsEnabled="{x:Bind (x:Boolean)ChkSize.IsChecked, Mode=OneWay, FallbackValue=False}" />
+                                </Grid>
+
+                                <!-- 章节数 -->
+                                <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
+                                    <CheckBox
+                                        x:Name="ChkChapter"
+                                        Grid.Column="0"
+                                        MinWidth="0"
+                                        VerticalAlignment="Center"
+                                        Content="{uid:Strings Uid=ChapterCount}" />
+                                    <TextBox
+                                        x:Name="TxtChapterMin"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        PlaceholderText="{uid:Strings Uid=Min}"
+                                        IsEnabled="{x:Bind (x:Boolean)ChkChapter.IsChecked, Mode=OneWay, FallbackValue=False}" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="~" />
+                                    <TextBox
+                                        x:Name="TxtChapterMax"
+                                        Grid.Column="3"
+                                        VerticalAlignment="Center"
+                                        PlaceholderText="{uid:Strings Uid=Max}"
+                                        IsEnabled="{x:Bind (x:Boolean)ChkChapter.IsChecked, Mode=OneWay, FallbackValue=False}" />
+                                </Grid>
+                                <!-- 章节名 -->
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <CheckBox
+                                        x:Name="ChkChapterName"
+                                        Grid.Column="0"
+                                        MinWidth="0"
+                                        VerticalAlignment="Center"
+                                        Content="{uid:Strings Uid=ChapterName}" />
+                                    <TextBox
+                                        x:Name="TxtChapterName"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        PlaceholderText="{uid:Strings Uid=ChapterNameContains}"
+                                        IsEnabled="{x:Bind (x:Boolean)ChkChapterName.IsChecked, Mode=OneWay, FallbackValue=False}" />
+                                </Grid>
+                                <!-- 类型 -->
+                                <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=FileType}" />
+                                <StackPanel x:Name="FilterTypePanel" Orientation="Horizontal" Spacing="2">
+                                    <CheckBox
+                                        x:Name="ChkFolder"
+                                        Content="{uid:Strings Uid=Folder}"
+                                        IsChecked="True"
+                                        Tag="__folder__"
+                                        Unchecked="TypeCheckBox_Unchecked" />
+                                    <CheckBox
+                                        x:Name="ChkArchive"
+                                        Content="{uid:Strings Uid=Archive}"
+                                        IsChecked="True"
+                                        Tag="__archive__"
+                                        Unchecked="TypeCheckBox_Unchecked" />
+                                </StackPanel>
+
+                                <!-- 标签 -->
+                                <TextBlock FontWeight="SemiBold" Text="{uid:Strings Uid=Tags}" />
+                                <toolkit:TokenizingTextBox
+                                    x:Name="TagTokenizingTextBox"
+                                    PlaceholderText="{uid:Strings Uid=InputOrSelectTag}"
+                                    TokenDelimiter="+"
+                                    ItemsSource="{x:Bind FilterVm.RequiredTags, Mode=OneWay}"
+                                    SuggestedItemsSource="{x:Bind AvailableTagsForUI, Mode=OneWay}"
+                                    TextChanged="TagTokenizingTextBox_TextChanged"
+                                    TokenItemAdded="TagTokenBox_TokenItemChanged"
+                                    TokenItemRemoved="TagTokenBox_TokenItemChanged"
+                                    TokenItemAdding="TagTokenBox_TokenItemAdding">
+                                    <toolkit:TokenizingTextBox.QueryIcon>
+                                        <FontIconSource FontFamily="Segoe MDL2 Assets" Glyph="&#xE11A;" />
+                                    </toolkit:TokenizingTextBox.QueryIcon>
+                                    <toolkit:TokenizingTextBox.SuggestedItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{x:Bind Mode=OneTime}" />
+                                        </DataTemplate>
+                                    </toolkit:TokenizingTextBox.SuggestedItemTemplate>
+                                </toolkit:TokenizingTextBox>
+
+                                <MenuFlyoutSeparator />
+
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <Button
+                                        HorizontalAlignment="Stretch"
+                                        Click="ApplyFilter_Click"
+                                        Content="{uid:Strings Uid=Apply}"
+                                        Style="{StaticResource AccentButtonStyle}" />
+                                    <Button
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        Click="ClearFilter_Click"
+                                        Content="{uid:Strings Uid=Clear}" />
+                                </Grid>
+                            </StackPanel>
+                    </Flyout>
+                </AppBarButton.Flyout>
+            </AppBarButton>
+
+            </CommandBar>
 
         <usercontrols:MangasGridView
             x:Name="Bookcase_GridView"
@@ -316,6 +315,19 @@
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             Style="{StaticResource HintTextBlockStyle}"
+            Visibility="Collapsed" />
+
+        <!-- 后台筛选进行中的状态指示：叠在原页面上，不参与命中测试，不影响原 UI 交互 -->
+        <ProgressRing
+            x:Name="FilterProgressRing"
+            Grid.Row="1"
+            Width="28"
+            Height="28"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Margin="0,12,24,0"
+            IsActive="False"
+            IsHitTestVisible="False"
             Visibility="Collapsed" />
 
         <!-- 空状态：未选择文件夹时只覆盖漫画列表区域，保留顶部的 ComboBox 供用户选择文件夹 -->

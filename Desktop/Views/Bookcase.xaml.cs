@@ -22,8 +22,61 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         get;
         private set
         {
+            if (field is not null)
+                field.DisplayMangas.CollectionChanged -= OnDisplayMangasChanged;
             field = value;
+            if (field is not null)
+                field.DisplayMangas.CollectionChanged += OnDisplayMangasChanged;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FilterVm)));
+        }
+    }
+
+    /// <summary>筛选加载过程中每加入一项就刷新提示/列表，并异步加载这一项的封面，保证边筛边显示。</summary>
+    private void OnDisplayMangasChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (!_isPageLoading)
+            return;
+
+        UpdateHintVisibility();
+
+        if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is not null)
+        {
+            foreach (var item in e.NewItems)
+                if (item is Manga manga)
+                    QueueProgressiveCover(manga);
+        }
+    }
+
+    private async void QueueProgressiveCover(Manga manga)
+    {
+        if (
+            !string.IsNullOrWhiteSpace(manga.CoverUri)
+            && !manga.CoverUri.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
+        )
+            return;
+
+        if (!_progressiveCoverQueued.Add(manga))
+            return;
+
+        try
+        {
+            await _progressiveCoverGate.WaitAsync();
+            try
+            {
+                await CoverSetter.SingleLoadWork(manga, true, false);
+            }
+            finally
+            {
+                _progressiveCoverGate.Release();
+            }
+        }
+        catch
+        {
+            // 单项封面加载失败不影响筛选流程
+        }
+        finally
+        {
+            _progressiveCoverQueued.Remove(manga);
         }
     }
 
@@ -40,6 +93,24 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
     private static readonly int[] PageSizeOptions = [20, 40, 60];
 
     private int _pageSize = 20;
+
+    /// <summary>页码框由后台同步时置位，避免把同步写入当成用户翻页</summary>
+    private bool _syncingNumberBox;
+
+    /// <summary>页面加载操作代际号，用于丢弃被后续操作取代的异步结果</summary>
+    private int _pageOperationVersion;
+
+    /// <summary>翻页请求代际号，用于丢弃被后续翻页/操作取代的等待结果</summary>
+    private int _navigationVersion;
+
+    /// <summary>是否正在动态筛选/翻页加载</summary>
+    private bool _isPageLoading;
+
+    /// <summary>筛选过程中已排队加载封面的本子，避免重复触发</summary>
+    private readonly HashSet<Manga> _progressiveCoverQueued = [];
+
+    /// <summary>限制筛选过程中封面提取的并发数</summary>
+    private readonly SemaphoreSlim _progressiveCoverGate = new(2, 2);
 
     /// <summary>
     /// ComboBox 选中项与 AppConfig.General.DefaultBookcaseFolder 的映射。
@@ -72,13 +143,6 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         settingViewModel = _settingViewModel;
         MangaOperationViewModel = _mangaOperationViewModel;
         ObservableCollectionVM = _observableCollectionVM;
-        ObservableCollectionVM.EventAfterDeleteMangaSource += manga =>
-            FilterVm?.DisplayMangas.Remove(manga);
-        ObservableCollectionVM.EventAfterMoveMangaSource += manga =>
-            FilterVm?.DisplayMangas.Remove(manga);
-        // 文件夹被移除（Library 页删除扫描文件夹等）时同步关闭当前书架
-        ObservableCollectionVM.MangasGroups.CollectionChanged += OnMangasGroupsChanged;
-
         _filterFactory = filterFactory;
 
         // 同步视图模板单选项到当前配置（Template0 = 缩略图，Template1 = 标签）
@@ -88,8 +152,28 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         // 每页数量按钮初始状态
         UpdatePageSizeButtonsUI();
 
-        // 每次进入页面（含启动、从 Library 跳转回来）都对齐一次页面状态
-        Loaded += async (_, _) => await SyncStateAsync();
+        // 每次进入页面（含启动、从 Library 跳转回来）都对齐一次页面状态；离开页面时解除外部事件，避免页面泄漏
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        ObservableCollectionVM.EventAfterDeleteMangaSource -= OnMangaRemovedFromSource;
+        ObservableCollectionVM.EventAfterDeleteMangaSource += OnMangaRemovedFromSource;
+        ObservableCollectionVM.EventAfterMoveMangaSource -= OnMangaRemovedFromSource;
+        ObservableCollectionVM.EventAfterMoveMangaSource += OnMangaRemovedFromSource;
+        ObservableCollectionVM.MangasGroups.CollectionChanged -= OnMangasGroupsChanged;
+        ObservableCollectionVM.MangasGroups.CollectionChanged += OnMangasGroupsChanged;
+
+        await SyncStateAsync();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        ObservableCollectionVM.EventAfterDeleteMangaSource -= OnMangaRemovedFromSource;
+        ObservableCollectionVM.EventAfterMoveMangaSource -= OnMangaRemovedFromSource;
+        ObservableCollectionVM.MangasGroups.CollectionChanged -= OnMangasGroupsChanged;
     }
 
     #region 切换文件夹 / 分组
@@ -109,30 +193,83 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
             await SwitchToGroup(g);
     }
 
-    /// <summary>切换到一个 group：建 VM、刷新、加载封面</summary>
+    /// <summary>切换到一个 group：建 VM、动态生成第 1 页、加载封面</summary>
     public async Task SwitchToGroup(MangasGroup group)
     {
+        // 切换到新分组前先取消旧 VM 仍在进行的后台筛选
+        FilterVm?.CancelPendingFilter();
         _currentGroup = group;
 
-        FilterVm = _filterFactory.CreateForGroup(group);
+        var vm = _filterFactory.CreateForGroup(group);
 
-        // 清空标签控件（新 VM 的 RequiredTags 是空的）
+        // 清空标签控件（新 VM 的 RequiredTags 是空的），并复位筛选面板，避免沿用上一个文件夹的旧条件
         //await TagTokenizingTextBox.ClearAsync();
-        FilterVm.RequiredTags.Clear();
+        vm.RequiredTags.Clear();
+        ResetFilterUI();
+        TagTokenizingTextBox.Text = "";
+        AvailableTagsForUI.Clear();
         // 初始：第 1 页，沿用当前每页数量与排序
-        FilterVm.PageSize = _pageSize;
-        FilterVm.SortMode = _sortMode;
-        FilterVm.SortDescending = _sortDescending;
-        FilterVm.CurrentPage = 1;
+        vm.PageSize = _pageSize;
+        vm.SortMode = _sortMode;
+        vm.SortDescending = _sortDescending;
+        FilterVm = vm;
         UpdatePageSizeButtonsUI();
-        FilterVm.RefreshDisplay();
 
+        int op = ++_pageOperationVersion;
+        _navigationVersion++;
+        _isPageLoading = true;
+        UpdateHintVisibility();
+        await vm.LoadFirstPageAsync();
+        if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
+            return;
+
+        _isPageLoading = false;
         UpdateHintVisibility();
         // 从 Library 跳转进来时不会经过 ComboBox，这里补一次选中同步
         SyncComboSelection(group);
+        SyncNumberBox();
 
-        await CoverSetter.MultiLoadWork(FilterVm.DisplayMangas, true, true);
-        FilterVm.SortDisplay();
+        await CoverSetter.MultiLoadWork(vm.DisplayMangas, true, true);
+        if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
+            return;
+        vm.SortDisplay();
+    }
+
+    /// <summary>删除/移动本子后：只移除当前页里的该项并修正页边界，不整页重载；若当时正在加载则重新加载当前筛选。</summary>
+    private async void OnMangaRemovedFromSource(Manga manga)
+    {
+        var vm = FilterVm;
+        if (vm is null)
+            return;
+
+        int op = ++_pageOperationVersion;
+        _navigationVersion++;
+        bool wasLoading = _isPageLoading;
+        vm.HandleSourceRemoved(manga);
+
+        if (!wasLoading)
+        {
+            _isPageLoading = false;
+            UpdateHintVisibility();
+            SyncNumberBox();
+            return;
+        }
+
+        _isPageLoading = true;
+        UpdateHintVisibility();
+        await vm.LoadFirstPageAsync();
+        if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
+            return;
+
+        _isPageLoading = false;
+        Bookcase_GridView.ScrollToTop();
+        UpdateHintVisibility();
+        SyncNumberBox();
+
+        await CoverSetter.MultiLoadWork(vm.DisplayMangas, true, true);
+        if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
+            return;
+        vm.SortDisplay();
     }
 
     /// <summary>导航参数入口：传入 MangasGroup 时切换到对应书架。</summary>
@@ -211,7 +348,10 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
     /// <summary>关闭当前书架显示，回到"未选择文件夹"的空状态</summary>
     private void CloseCurrentGroup()
     {
+        FilterVm?.CancelPendingFilter();
         _currentGroup = null;
+        _isPageLoading = false;
+        _navigationVersion++;
         // 置空后 x:Bind 会把列表清空，空状态覆盖层随之显示
         FilterVm = null;
         UpdateHintVisibility();
@@ -232,22 +372,110 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         UpdatePageSizeButtonsUI();
 
         var vm = FilterVm;
-        if (vm is null || vm.PageSize == pageSize)
+        if (vm is null)
             return;
 
-        vm.PageSize = pageSize;
-        vm.CurrentPage = 1;
-        vm.RefreshDisplay();
-        vm.SortDisplay();
+        _navigationVersion++;
 
-        numberbox.Value = 1;
-        Bookcase_GridView.ScrollToTop();
+        // 正在筛选/翻页加载时：只更新页大小并立即按已发现的筛选结果补足/裁剪当前页，不重启进行中的筛选
+        if (_isPageLoading)
+        {
+            await vm.ApplyPageSizeWhileFilteringAsync(pageSize);
+            UpdateHintVisibility();
+            SyncNumberBox();
+            return;
+        }
+
+        int op = ++_pageOperationVersion;
+
+        // 非加载状态下切换页大小：保留当前显示内容，不隐藏列表、不重置页码
+        bool changed = vm.ChangePageSizeKeepContent(pageSize);
+        if (!changed)
+        {
+            SyncNumberBox();
+            return;
+        }
+
         UpdateHintVisibility();
+        SyncNumberBox();
 
         await CoverSetter.MultiLoadWork(vm.DisplayMangas, true, true);
-        if (!ReferenceEquals(FilterVm, vm))
+        if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
             return;
         vm.SortDisplay();
+        UpdateHintVisibility();
+    }
+
+    private void SyncNumberBox()
+    {
+        _syncingNumberBox = true;
+        try
+        {
+            numberbox.Value = FilterVm?.CurrentPage ?? 1;
+        }
+        finally
+        {
+            _syncingNumberBox = false;
+        }
+    }
+
+    private async void Numberbox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_syncingNumberBox || FilterVm is null)
+            return;
+
+        var vm = FilterVm;
+        int requested = (int)Math.Round(args.NewValue);
+        if (requested < 1 || requested == vm.CurrentPage)
+        {
+            SyncNumberBox();
+            return;
+        }
+
+        // 数字框显示的是当前页码，变化量由后台计算；不依赖总页数/最大值
+        int delta = requested - vm.CurrentPage;
+
+        // 全量筛选仍在后台进行时，允许在当前已发现的筛选结果内翻页；
+        // 若下一页匹配项还没扫描出来，会等待后续匹配项出现或筛选结束。
+        if (vm.IsFiltering)
+        {
+            int nav = ++_navigationVersion;
+            bool movedDuringFilter = await vm.MovePageAsync(delta);
+            if (nav != _navigationVersion || !ReferenceEquals(FilterVm, vm))
+                return;
+
+            if (movedDuringFilter)
+            {
+                Bookcase_GridView.ScrollToTop();
+                UpdateHintVisibility();
+            }
+            SyncNumberBox();
+            return;
+        }
+
+        int op = ++_pageOperationVersion;
+        _navigationVersion++;
+        bool moved = await vm.MovePageAsync(delta);
+        if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
+            return;
+
+        if (moved)
+        {
+            Bookcase_GridView.ScrollToTop();
+            UpdateHintVisibility();
+            SyncNumberBox();
+
+            await CoverSetter.MultiLoadWork(vm.DisplayMangas, true, true);
+            if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
+                return;
+            vm.SortDisplay();
+        }
+        else
+        {
+            UpdateHintVisibility();
+        }
+
+        SyncNumberBox();
     }
 
     private void UpdatePageSizeButtonsUI()
@@ -257,67 +485,68 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         PageSize60Button.IsChecked = _pageSize == 60;
     }
 
-    private async void Numberbox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
-    {
-        if (FilterVm is null)
-            return;
-        int page = (int)args.NewValue;
-        // 在bookcase初次加载时，会和combobox的change事件同时触发，导致加载两次
-        // 进行判断，避免重复加载
-        // 值和当前页相同，不刷新（避免首次初始化时重复 MultiLoadWork）
-        if (page == FilterVm.CurrentPage)
-            return;
-
-        FilterVm.CurrentPage = page;
-        FilterVm.RefreshDisplay();
-        // 新一页的数据替换不会重置内部 ScrollViewer 的偏移，这里显式回到顶部
-        Bookcase_GridView.ScrollToTop();
-
-        UpdateHintVisibility();
-
-        await CoverSetter.MultiLoadWork(FilterVm.DisplayMangas, true, true);
-        FilterVm.SortDisplay();
-    }
-
     #endregion
 
     #region 筛选按钮
 
     private async void ApplyFilter_Click(object sender, RoutedEventArgs e)
     {
-        if (FilterVm is null)
+        var vm = FilterVm;
+        if (vm is null)
             return;
 
         CollectFilterFromUI(); // 把 UI 上的条件写进 FilterVm
-        FilterVm.ApplyFilterAndRefresh();
-
-        numberbox.Value = 1;
-        numberbox.Maximum = Math.Max(1, FilterVm.PageCount);
-
-        UpdateHintVisibility();
         FilterFlyout.Hide();
 
-        await CoverSetter.MultiLoadWork(FilterVm.DisplayMangas, true, true);
-        FilterVm.SortDisplay();
+        int op = ++_pageOperationVersion;
+        _navigationVersion++;
+        _isPageLoading = true;
+        UpdateHintVisibility();
+        await vm.LoadFirstPageAsync();
+        if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
+            return;
+
+        _isPageLoading = false;
+        Bookcase_GridView.ScrollToTop();
+        UpdateHintVisibility();
+        SyncNumberBox();
+
+        await CoverSetter.MultiLoadWork(vm.DisplayMangas, true, true);
+        if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
+            return;
+        vm.SortDisplay();
     }
 
     private async void ClearFilter_Click(object sender, RoutedEventArgs e)
     {
-        if (FilterVm is null)
+        var vm = FilterVm;
+        if (vm is null)
             return;
 
-        // 清控件 → 触发 TokenItemChanged → 清 VM.RequiredTags
-        FilterVm.RequiredTags.Clear();
+        // 清控件 → 清 VM.RequiredTags
+        vm.RequiredTags.Clear();
         ResetFilterUI();
-        FilterVm.ClearFilterAndRefresh();
+        TagTokenizingTextBox.Text = "";
+        AvailableTagsForUI.Clear();
+        vm.ClearFilter();
 
-        numberbox.Value = 1;
-        numberbox.Maximum = Math.Max(1, FilterVm.PageCount);
-
+        int op = ++_pageOperationVersion;
+        _navigationVersion++;
+        _isPageLoading = true;
         UpdateHintVisibility();
+        await vm.LoadFirstPageAsync();
+        if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
+            return;
 
-        await CoverSetter.MultiLoadWork(FilterVm.DisplayMangas, true, true);
-        FilterVm.SortDisplay();
+        _isPageLoading = false;
+        Bookcase_GridView.ScrollToTop();
+        UpdateHintVisibility();
+        SyncNumberBox();
+
+        await CoverSetter.MultiLoadWork(vm.DisplayMangas, true, true);
+        if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
+            return;
+        vm.SortDisplay();
     }
 
     #endregion
@@ -335,14 +564,12 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         FilterVm.ChapterNameKeyword =
             ChkChapterName.IsChecked == true ? TxtChapterName.Text ?? "" : "";
         FilterVm.FilterByFileSize = ChkSize.IsChecked == true;
-        FilterVm.MinFileSize = long.TryParse(TxtSizeMin.Text, out var mn) ? mn * 1024 * 1024 : 0;
-        FilterVm.MaxFileSize = long.TryParse(TxtSizeMax.Text, out var mx) ? mx * 1024 * 1024 : 0;
+        FilterVm.MinFileSize = ParseSizeMb(TxtSizeMin.Text);
+        FilterVm.MaxFileSize = ParseSizeMb(TxtSizeMax.Text);
 
         FilterVm.FilterByChapterAmount = ChkChapter.IsChecked == true;
-        FilterVm.MinChapterAmount = int.TryParse(TxtChapterMin.Text, out var cmn)
-            ? Math.Max(1, cmn)
-            : 1;
-        FilterVm.MaxChapterAmount = int.TryParse(TxtChapterMax.Text, out var cmx) ? cmx : 0;
+        FilterVm.MinChapterAmount = ParseChapterMin(TxtChapterMin.Text);
+        FilterVm.MaxChapterAmount = ParseChapterMax(TxtChapterMax.Text);
 
         FilterVm.FileTypes.Clear();
         foreach (var cb in FilterTypePanel.Children.OfType<CheckBox>())
@@ -352,9 +579,28 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         if (FilterVm.FileTypes.Count == 0) // 兜底：至少一个
         {
             FilterVm.FileTypes.Add("__folder__");
-            FilterVm.FileTypes.Add(".zip");
+            FilterVm.FileTypes.Add("__archive__");
         }
     }
+
+    /// <summary>解析大小输入（MB），非法/非正数按 0 处理，超大值按 long.MaxValue 处理避免溢出。</summary>
+    private static long ParseSizeMb(string? text)
+    {
+        if (!long.TryParse(text?.Trim(), out var mb) || mb <= 0)
+            return 0;
+        const long bytesPerMb = 1024L * 1024L;
+        if (mb > long.MaxValue / bytesPerMb)
+            return long.MaxValue;
+        return mb * bytesPerMb;
+    }
+
+    /// <summary>解析章节数下限；非法或小于 1 时按 1 处理。</summary>
+    private static int ParseChapterMin(string? text) =>
+        int.TryParse(text?.Trim(), out var value) ? Math.Max(1, value) : 1;
+
+    /// <summary>解析章节数上限；非法或小于等于 0 时按 0（不限）处理。</summary>
+    private static int ParseChapterMax(string? text) =>
+        int.TryParse(text?.Trim(), out var value) && value > 0 ? value : 0;
 
     /// <summary>把 UI 控件复位到默认</summary>
     private void ResetFilterUI()
@@ -370,14 +616,14 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         TxtChapterMin.Text = "";
         TxtChapterMax.Text = "";
         ChkFolder.IsChecked = true;
-        ChkZip.IsChecked = true;
-        // 标签控件由调用方负责清空（ClearFilter_Click 里 await ClearAsync）
+        ChkArchive.IsChecked = true;
+        // 标签控件由调用方负责清空
     }
 
     /// <summary>类型至少勾一个</summary>
     private void TypeCheckBox_Unchecked(object sender, RoutedEventArgs e)
     {
-        if (ChkFolder.IsChecked != true && ChkZip.IsChecked != true)
+        if (ChkFolder.IsChecked != true && ChkArchive.IsChecked != true)
             if (sender is CheckBox cb)
                 cb.IsChecked = true;
     }
@@ -403,15 +649,12 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
             args.Cancel = true;
     }
 
-    /// <summary>用户手动增删 token 后，同步回 VM</summary>
+    /// <summary>
+    /// TokenizingTextBox 会自动把新增/删除的 token 写入绑定的 ItemsSource（FilterVm.RequiredTags）。
+    /// 这里不重复写回集合，筛选仅在点击“应用”时读取该集合，避免和控件内部同步互相触发。
+    /// </summary>
     private void TagTokenBox_TokenItemChanged(TokenizingTextBox sender, object args)
     {
-        //if (FilterVm is null)
-        //    return;
-
-        //FilterVm.RequiredTags.Clear();
-        //foreach (var item in TagTokenizingTextBox.SelectedItems.OfType<string>())
-        //    FilterVm.RequiredTags.Add(item);
     }
 
     /// <summary>输入时过滤建议</summary>
@@ -432,25 +675,50 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
 
     private void UpdateHintVisibility()
     {
+        // 顶部 ProgressRing 表示整个后台筛选是否仍在进行，与“正在加载...”文字独立
+        bool filterActive = _isPageLoading || (FilterVm?.IsFiltering ?? false);
+        FilterProgressRing.IsActive = filterActive;
+        FilterProgressRing.Visibility = filterActive ? Visibility.Visible : Visibility.Collapsed;
+
         // 未选择文件夹：只隐藏漫画列表、显示空状态覆盖层。
         // CommandBar（含切换文件夹的 ComboBox）必须保持可见，否则用户无法选择文件夹。
         bool noFolderSelected = FilterVm is null;
 
         BookcaseCommandBar.Visibility = Visibility.Visible;
-        Bookcase_GridView.Visibility = noFolderSelected ? Visibility.Collapsed : Visibility.Visible;
         Bookcase_EmptyOverlay.Visibility = noFolderSelected ? Visibility.Visible : Visibility.Collapsed;
 
         if (noFolderSelected)
         {
+            Bookcase_GridView.Visibility = Visibility.Collapsed;
             Bookcase_HintTextBlock.Visibility = Visibility.Collapsed;
             return;
         }
 
-        Bookcase_HintTextBlock.Text = /* NoMatchResult */
-            "无匹配结果";
+        if (_isPageLoading)
+        {
+            if (FilterVm!.DisplayMangas.Count == 0)
+            {
+                Bookcase_GridView.Visibility = Visibility.Collapsed;
+                Bookcase_HintTextBlock.Text = GetLocalizedText(StringsEnum.Loading);
+                Bookcase_HintTextBlock.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                // 已经筛选出部分结果，保持列表可见并继续动态追加
+                Bookcase_GridView.Visibility = Visibility.Visible;
+                Bookcase_HintTextBlock.Visibility = Visibility.Collapsed;
+            }
+            return;
+        }
+
+        Bookcase_GridView.Visibility = Visibility.Visible;
+        Bookcase_HintTextBlock.Text = GetLocalizedText(StringsEnum.NoMatchResult);
         Bookcase_HintTextBlock.Visibility =
-            FilterVm!.FilteredCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+            FilterVm!.DisplayMangas.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private static string GetLocalizedText(StringsEnum uid) =>
+        StringsExtension.ResourceLoader.GetString(uid.ToString()) ?? uid.ToString();
 
     #endregion
 
@@ -470,11 +738,16 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
 
     #region 排序
 
-    private void SortButton_Click(object sender, RoutedEventArgs e)
+    private async void SortButton_Click(object sender, RoutedEventArgs e)
     {
         var vm = FilterVm;
         if (vm is null || sender is not ToggleButton { Tag: string tag })
             return;
+        if (_isPageLoading)
+        {
+            UpdateSortButtonsUI();
+            return;
+        }
         if (!Enum.TryParse<MangaSortMode>(tag, out var clicked) || clicked == MangaSortMode.None)
             return;
 
@@ -499,12 +772,21 @@ public sealed partial class Bookcase : Page, INotifyPropertyChanged, IPageNaviga
         UpdateSortButtonsUI();
 
         if (_sortMode == MangaSortMode.None)
-            vm.RefreshDisplay();
+        {
+            // 取消显示排序：按筛选结果顺序重新生成当前页（同步切片，不展示加载状态）
+            int op = ++_pageOperationVersion;
+            await vm.ReloadCurrentPageAsync();
+            if (op != _pageOperationVersion || !ReferenceEquals(FilterVm, vm))
+                return;
+        }
         else
+        {
             vm.SortDisplay();
+        }
 
         Bookcase_GridView.ScrollToTop();
         UpdateHintVisibility();
+        SyncNumberBox();
     }
 
     private void UpdateSortButtonsUI()

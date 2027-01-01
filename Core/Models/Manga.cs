@@ -51,11 +51,28 @@ public closed partial class Manga : ObservableObject
     public partial string FilePath { get; set; } = string.Empty;
 
     /// <summary>
-    /// 章节。避免使用。每个含有图片的文件夹视为一个chapter。仅在快速统计章节量时使用，应使用chapters.Count属性
+    /// 轻量章节数。供筛选、排序和卡片显示使用，不保存每章图片列表；完整章节信息见 <see cref="Chapters"/>。
     /// </summary>
-    [Obsolete("请使用 Chapters.Count 获取章节数；ChapterAmount 仅用于临时统计，不要用于业务逻辑。")]
     [ObservableProperty]
     public partial int ChapterAmount { get; set; }
+
+    /// <summary>
+    /// 是否已加载轻量筛选元数据（文件大小、图片数、章节数等）。
+    /// </summary>
+    [JsonIgnore]
+    public bool FilterMetadataLoaded { get; set; }
+
+    /// <summary>
+    /// 轻量章节名列表，仅章节名筛选需要时加载；完整章节信息见 <see cref="Chapters"/>。
+    /// </summary>
+    [JsonIgnore]
+    public List<string>? ChapterNames { get; set; }
+
+    /// <summary>
+    /// 是否已加载完整章节信息（包含每章图片列表）。
+    /// </summary>
+    [JsonIgnore]
+    public bool ChaptersLoaded { get; set; }
 
     /// <summary>
     /// 供反序列化与派生类使用

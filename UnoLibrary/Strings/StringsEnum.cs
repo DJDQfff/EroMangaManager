@@ -369,6 +369,12 @@ public enum StringsEnum
     SortByImageAmount,
 
     ///<summary></summary>
+    NoMatchResult,
+
+    ///<summary></summary>
+    Loading,
+
+    ///<summary></summary>
     Filters,
 
     ///<summary></summary>
